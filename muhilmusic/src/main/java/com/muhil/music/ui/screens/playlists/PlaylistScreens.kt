@@ -1,4 +1,4 @@
-﻿package com.muhil.music.ui.screens.playlists
+package com.muhil.music.ui.screens.playlists
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -21,6 +21,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
 import com.muhil.music.data.local.entity.PlaylistEntity
+import com.muhil.music.data.local.entity.PlaylistSongEntity
+import com.muhil.music.domain.model.Song
+import com.muhil.music.ui.screens.home.MusicViewModel
 import com.muhil.music.data.repository.MusicRepository
 import com.muhil.music.ui.components.*
 import com.muhil.music.ui.navigation.Screen
@@ -37,12 +40,43 @@ class PlaylistViewModel @Inject constructor(
     val playlists: StateFlow<List<PlaylistEntity>> = repository.getAllPlaylists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    fun createPlaylist(name: String) {
-        viewModelScope.launch { repository.createPlaylist(name) }
+    val error = MutableStateFlow<String?>(null)
+
+    fun createPlaylist(name: String, onCreated: () -> Unit) {
+        error.value = null
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch {
+            try {
+                repository.createPlaylist(trimmed)
+                onCreated()
+            } catch (e: Exception) {
+                error.value = "Unable to create playlist."
+            }
+        }
+    }
+
+    fun songs(id: String): Flow<List<PlaylistSongEntity>> = repository.getPlaylistSongs(id)
+
+    fun addSong(id: String, song: Song) {
+        viewModelScope.launch {
+            try { repository.addSongToPlaylist(id, song) }
+            catch (e: Exception) { error.value = "Unable to add song." }
+        }
+    }
+
+    fun removeSong(id: String, songId: Long) {
+        viewModelScope.launch {
+            try { repository.removeSongFromPlaylist(id, songId) }
+            catch (e: Exception) { error.value = "Unable to remove song." }
+        }
     }
 
     fun deletePlaylist(id: String) {
-        viewModelScope.launch { repository.deletePlaylist(id) }
+        viewModelScope.launch {
+            try { repository.deletePlaylist(id) }
+            catch (e: Exception) { error.value = "Unable to delete playlist." }
+        }
     }
 }
 
@@ -52,6 +86,16 @@ fun PlaylistsScreen(
     navController: NavController
 ) {
     val playlists by viewModel.playlists.collectAsState()
+    var deleteTarget by remember { mutableStateOf<PlaylistEntity?>(null) }
+    deleteTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("Delete playlist?") },
+            text = { Text("Remove ${target.name}? Audio files will not be deleted.") },
+            confirmButton = { TextButton(onClick = { viewModel.deletePlaylist(target.id); deleteTarget = null }) { Text("Delete") } },
+            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancel") } }
+        )
+    }
 
     Scaffold(
         containerColor = BgBlack,
@@ -93,7 +137,7 @@ fun PlaylistsScreen(
                 items(playlists) { playlist ->
                     Row(
                         modifier = Modifier.fillMaxWidth()
-                            .clickable { /* TODO: open playlist */ }
+                            .clickable { navController.navigate(Screen.PlaylistDetail.route(playlist.id)) }
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -111,8 +155,8 @@ fun PlaylistsScreen(
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("Playlist", style = MaterialTheme.typography.bodySmall.copy(color = TextTertiary))
                         }
-                        IconButton(onClick = { viewModel.deletePlaylist(playlist.id) }) {
-                            Icon(Icons.Rounded.MoreVert, null, tint = TextTertiary)
+                        IconButton(onClick = { deleteTarget = playlist }) {
+                            Icon(Icons.Rounded.DeleteOutline, "Delete playlist", tint = TextTertiary)
                         }
                     }
                     GoldDivider(modifier = Modifier.padding(horizontal = 16.dp))
@@ -128,6 +172,9 @@ fun CreatePlaylistScreen(
     navController: NavController
 ) {
     var name by remember { mutableStateOf("") }
+    var saving by remember { mutableStateOf(false) }
+    val error by viewModel.error.collectAsState()
+    LaunchedEffect(error) { if (error != null) saving = false }
 
     Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(BgDeepNavy, BgBlack)))) {
         Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
@@ -158,17 +205,102 @@ fun CreatePlaylistScreen(
                 singleLine = true
             )
             Spacer(Modifier.height(24.dp))
+            error?.let { Text(it, color = ErrorRed) }
             GoldGradientButton(
-                text = "Create",
+                text = if (saving) "Creating…" else "Create",
                 onClick = {
                     if (name.isNotBlank()) {
-                        viewModel.createPlaylist(name)
-                        navController.popBackStack()
+                        saving = true
+                        viewModel.createPlaylist(name) { navController.popBackStack() }
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = name.isNotBlank()
+                enabled = name.isNotBlank() && !saving
             )
+        }
+    }
+}
+
+@Composable
+fun PlaylistDetailScreen(
+    navController: NavController,
+    playlistId: String,
+    musicViewModel: MusicViewModel,
+    viewModel: PlaylistViewModel = hiltViewModel()
+) {
+    val playlists by viewModel.playlists.collectAsState()
+    val flow = remember(playlistId) { viewModel.songs(playlistId) }
+    val rows by flow.collectAsState(initial = emptyList())
+    val songs = rows.map { it.toSong() }
+    val music by musicViewModel.uiState.collectAsState()
+    val playback by musicViewModel.playbackState.collectAsState()
+    val error by viewModel.error.collectAsState()
+    var showAdd by remember { mutableStateOf(false) }
+    val available = (music.localSongs + music.favoriteSongs).distinctBy { it.id }
+        .filterNot { candidate -> songs.any { it.id == candidate.id } }
+
+    if (showAdd) {
+        AlertDialog(
+            onDismissRequest = { showAdd = false },
+            title = { Text("Add songs") },
+            text = {
+                Column {
+                    if (available.isEmpty()) {
+                        Text("Open Local MP3s or favorite a song first.")
+                        TextButton(onClick = { showAdd = false; navController.navigate(Screen.LocalSongs.route) }) { Text("Browse device audio") }
+                    } else LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                        items(available, key = { it.id }) { song ->
+                            SongListItem(song = song, onClick = { viewModel.addSong(playlistId, song) })
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showAdd = false }) { Text("Done") } }
+        )
+    }
+
+    Scaffold(
+        containerColor = BgBlack,
+        topBar = { MuhilTopBar(
+            title = playlists.find { it.id == playlistId }?.name ?: "Playlist",
+            onBack = { navController.popBackStack() },
+            actions = { IconButton(onClick = { showAdd = true }) { Icon(Icons.Rounded.Add, "Add songs", tint = GoldPrimary) } }
+        ) }
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            error?.let { Text(it, color = ErrorRed, modifier = Modifier.padding(16.dp)) }
+            if (songs.isEmpty()) {
+                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Text("No songs in this playlist", color = TextPrimary)
+                    TextButton(onClick = { showAdd = true }) { Text("Add songs", color = GoldPrimary) }
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    TextButton(onClick = { musicViewModel.playSongs(songs); navController.navigate(Screen.NowPlaying.route) }) {
+                        Text("Play all", color = GoldPrimary)
+                    }
+                    TextButton(onClick = { musicViewModel.playSongs(songs.shuffled()); navController.navigate(Screen.NowPlaying.route) }) {
+                        Text("Shuffle", color = GoldPrimary)
+                    }
+                }
+                LazyColumn {
+                    itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            SongListItem(
+                                song = song, modifier = Modifier.weight(1f),
+                                isFavorite = song.id in music.favoriteSongIds,
+                                isPlaying = playback.currentSong?.id == song.id && playback.isPlaying,
+                                onClick = { musicViewModel.playSongs(songs, index); navController.navigate(Screen.NowPlaying.route) },
+                                onFavoriteClick = { musicViewModel.toggleFavorite(song) }
+                            )
+                            IconButton(onClick = { viewModel.removeSong(playlistId, song.id) }) {
+                                Icon(Icons.Rounded.RemoveCircleOutline, "Remove from playlist", tint = SilverMid)
+                            }
+                        }
+                        GoldDivider()
+                    }
+                }
+            }
         }
     }
 }

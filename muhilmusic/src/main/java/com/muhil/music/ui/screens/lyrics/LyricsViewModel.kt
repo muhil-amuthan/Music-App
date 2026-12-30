@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -26,15 +28,20 @@ class LyricsViewModel @Inject constructor(
     val currentLineIndex: StateFlow<Int> = _currentLineIndex.asStateFlow()
 
     private var syncedLines: List<LyricLine> = emptyList()
+    private var loadJob: Job? = null
 
     fun loadLyrics(song: Song) {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        syncedLines = emptyList()
+        loadJob = viewModelScope.launch {
             _lyricsState.value = LyricsState.Loading
             _currentLineIndex.value = -1
             try {
                 val state = repository.getLyrics(song)
                 _lyricsState.value = state
                 syncedLines = if (state is LyricsState.Synced) state.lines else emptyList()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Timber.e(e, "Error loading lyrics for ${song.title}")
                 _lyricsState.value = LyricsState.Unavailable

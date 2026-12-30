@@ -49,33 +49,9 @@ class MusicRepository @Inject constructor(
 
     suspend fun searchLocalSongs(query: String): List<Song> = mediaStore.searchSongs(query)
 
-    suspend fun getLocalAlbums(): List<Album> {
-        val songs = getLocalSongs()
-        return songs.groupBy { it.album }.map { (albumName, albumSongs) ->
-            Album(
-                id        = albumSongs.first().id,
-                title     = albumName,
-                artist    = albumSongs.first().artist,
-                artUri    = albumSongs.first().albumArtUri,
-                songCount = albumSongs.size,
-                isOnline  = false
-            )
-        }.sortedBy { it.title }
-    }
+    fun getLocalAlbums(songs: List<Song>): List<Album> = LibraryPolicy.albums(songs)
 
-    suspend fun getLocalArtists(): List<Artist> {
-        val songs = getLocalSongs()
-        return songs.groupBy { it.artist }.map { (artistName, artistSongs) ->
-            Artist(
-                id         = artistSongs.first().id,
-                name       = artistName,
-                songCount  = artistSongs.size,
-                albumCount = artistSongs.map { it.album }.distinct().size,
-                artUri     = artistSongs.first().albumArtUri,
-                isOnline   = false
-            )
-        }.sortedBy { it.name }
-    }
+    fun getLocalArtists(songs: List<Song>): List<Artist> = LibraryPolicy.artists(songs)
 
     // ==========================================
     // Favorites
@@ -137,24 +113,22 @@ class MusicRepository @Inject constructor(
 
     suspend fun createPlaylist(name: String, userId: String? = null): String {
         val id = UUID.randomUUID().toString()
-        playlistDao.insertPlaylist(PlaylistEntity(id = id, name = name, userId = userId))
+        playlistDao.insertPlaylist(PlaylistEntity(id = id, name = name.trim(), userId = userId))
         return id
     }
 
     suspend fun deletePlaylist(id: String) {
-        playlistDao.clearPlaylist(id)
-        playlistDao.deletePlaylist(id)
+        playlistDao.removePlaylist(id)
     }
 
     fun getPlaylistSongs(playlistId: String): Flow<List<PlaylistSongEntity>> =
         playlistDao.getPlaylistSongs(playlistId)
 
-    suspend fun addSongToPlaylist(playlistId: String, song: Song, position: Int = 0) {
-        playlistDao.addSongToPlaylist(
+    suspend fun addSongToPlaylist(playlistId: String, song: Song) {
+        playlistDao.appendSongToPlaylist(
             PlaylistSongEntity(
                 playlistId  = playlistId,
                 songId      = song.id,
-                position    = position,
                 title       = song.title,
                 artist      = song.artist,
                 album       = song.album,

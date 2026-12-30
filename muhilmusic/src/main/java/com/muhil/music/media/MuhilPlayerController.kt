@@ -6,7 +6,8 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
-import com.google.common.util.concurrent.MoreExecutors
+import androidx.core.content.ContextCompat
+import com.muhil.music.domain.model.LibraryPolicy
 import com.muhil.music.domain.model.PlaybackState
 import com.muhil.music.domain.model.RepeatMode
 import com.muhil.music.domain.model.Song
@@ -31,6 +32,8 @@ class MuhilPlayerController @Inject constructor(
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var controller: MediaController? = null
+    private var connecting = false
+    private var pendingPlay: Pair<List<Song>, Int>? = null
 
     private val playerListener = object : Player.Listener {
         override fun onPlaybackStateChanged(playbackState: Int) { syncState() }
@@ -53,6 +56,7 @@ class MuhilPlayerController @Inject constructor(
         override fun onRepeatModeChanged(repeatMode: Int) { syncState() }
         override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
             timber.log.Timber.e(error, "ExoPlayer playback error: ${error.message}")
+            _playbackState.value = _playbackState.value.copy(error = "Unable to play this track.")
             syncState()
         }
     }
@@ -69,21 +73,37 @@ class MuhilPlayerController @Inject constructor(
     }
 
     private fun connectToService() {
+        if (connecting || controller != null) return
+        connecting = true
         val sessionToken = SessionToken(
             context,
             ComponentName(context, MuhilMusicService::class.java)
         )
         val future = MediaController.Builder(context, sessionToken)
+            .setListener(object : MediaController.Listener {
+                override fun onDisconnected(controller: MediaController) {
+                    if (this@MuhilPlayerController.controller === controller) {
+                        this@MuhilPlayerController.controller = null
+                    }
+                }
+            })
             .buildAsync()
         future.addListener({
+            connecting = false
             try {
                 controller = future.get()
                 controller?.addListener(playerListener)
+                pendingPlay?.let { (songs, index) ->
+                    pendingPlay = null
+                    playSongs(songs, index)
+                }
                 syncState()
             } catch (e: Exception) {
-                // Service not yet started
+                timber.log.Timber.e(e, "Unable to connect to music service")
+                pendingPlay = null
+                _playbackState.value = _playbackState.value.copy(error = "Unable to start playback. Try again.")
             }
-        }, MoreExecutors.directExecutor())
+        }, ContextCompat.getMainExecutor(context))
     }
 
     private fun syncState() {
@@ -100,29 +120,50 @@ class MuhilPlayerController @Inject constructor(
             isPlaying   = c.isPlaying,
             positionMs  = position,
             durationMs  = duration,
-            progress    = if (duration > 0) position.toFloat() / duration else 0f,
+            progress    = LibraryPolicy.progress(position, duration),
             shuffleEnabled = c.shuffleModeEnabled,
             repeatMode  = repeatMode
         )
     }
 
     fun playSongs(songs: List<Song>, startIndex: Int = 0) {
-        val c = controller ?: run { connectToService(); return }
+        if (!LibraryPolicy.canPlay(songs, startIndex)) return
+        val c = controller ?: run {
+            pendingPlay = songs.toList() to startIndex
+            connectToService()
+            return
+        }
         val items = songs.map { it.toMediaItem() }
+        _playbackState.value = _playbackState.value.copy(
+            queue = songs.toList(),
+            queueIndex = startIndex,
+            currentSong = songs[startIndex],
+            positionMs = 0,
+            durationMs = 0,
+            progress = 0f,
+            error = null
+        )
         c.setMediaItems(items, startIndex, 0L)
         c.prepare()
         c.play()
-        _playbackState.value = _playbackState.value.copy(
-            queue      = songs,
-            queueIndex = startIndex,
-            currentSong = songs.getOrNull(startIndex)
-        )
+        syncState()
+    }
+
+    fun stopPlayback() {
+        pendingPlay = null
+        controller?.stop()
+        controller?.clearMediaItems()
+        _playbackState.value = PlaybackState()
     }
 
     fun togglePlayPause() { controller?.let { if (it.isPlaying) it.pause() else it.play() } }
     fun next() { controller?.seekToNextMediaItem() }
     fun previous() { controller?.seekToPreviousMediaItem() }
-    fun seekTo(positionMs: Long) { controller?.seekTo(positionMs) }
+    fun seekTo(positionMs: Long) {
+        controller?.let { it.seekTo(positionMs.coerceAtLeast(0L).let { ms ->
+            if (it.duration > 0) ms.coerceAtMost(it.duration) else ms
+        }) }
+    }
     fun toggleShuffle() { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } }
     fun toggleRepeat() {
         controller?.let {

@@ -22,11 +22,13 @@ import com.muhil.music.ui.components.GoldDivider
 import com.muhil.music.ui.components.MuhilTopBar
 import com.muhil.music.ui.screens.auth.AuthViewModel
 import com.muhil.music.ui.theme.*
+import com.muhil.music.ui.screens.home.MusicViewModel
 
 @Composable
 fun SettingsScreen(
     authViewModel: AuthViewModel = hiltViewModel(),
-    navController: NavController
+    navController: NavController,
+    musicViewModel: MusicViewModel
 ) {
     val uiState by authViewModel.uiState.collectAsState()
     var showSignOutDialog by remember { mutableStateOf(false) }
@@ -39,9 +41,10 @@ fun SettingsScreen(
             text = { Text("Are you sure you want to sign out?", color = TextSecondary) },
             confirmButton = {
                 TextButton(onClick = {
+                    musicViewModel.stopPlayback()
                     authViewModel.signOut()
                     showSignOutDialog = false
-                    navController.navigate("login") { popUpTo(0) { inclusive = true } }
+                    navController.navigate("login") { popUpTo("home") { inclusive = true } }
                 }) {
                     Text("Sign Out", color = ErrorRed, fontWeight = FontWeight.Bold)
                 }
@@ -88,7 +91,7 @@ fun SettingsScreen(
 
             // Account section
             SettingsSection(title = "Account") {
-                val user = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
+                val user = authViewModel.currentUser
                 if (user != null) {
                     SettingsItem(icon = Icons.Filled.Email, label = "Email", value = user.email ?: "Not set")
                     SettingsItem(icon = Icons.Filled.Person, label = "Phone", value = user.phoneNumber ?: "Not set")
@@ -103,7 +106,7 @@ fun SettingsScreen(
 
             // App section
             SettingsSection(title = "Playback") {
-                SettingsItem(icon = Icons.Filled.MusicNote, label = "Audio Quality", value = "High")
+                SettingsItem(icon = Icons.Filled.MusicNote, label = "Audio Quality", value = "Source quality")
                 SettingsItem(icon = Icons.Filled.LibraryMusic, label = "Library Path", value = "All External Storage")
             }
 
@@ -122,6 +125,15 @@ fun SettingsScreen(
                 GoldGradientButton(
                     text = "Sign Out",
                     onClick = { showSignOutDialog = true },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
+                )
+            } else {
+                GoldGradientButton(
+                    text = "Sign In",
+                    onClick = {
+                        musicViewModel.stopPlayback()
+                        navController.navigate("login") { popUpTo("home") { inclusive = true } }
+                    },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
                 )
             }

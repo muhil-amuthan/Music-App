@@ -339,14 +339,16 @@ fun ForgotPasswordScreen(
 fun PhoneLoginScreen(
     viewModel: AuthViewModel = hiltViewModel(),
     onOtpSent: (String) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onVerified: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     var phone by remember { mutableStateOf("") }
 
-    LaunchedEffect(uiState.verificationId) {
-        uiState.verificationId?.let { onOtpSent(it) }
+    LaunchedEffect(uiState.isLoggedIn) { if (uiState.isLoggedIn) onVerified() }
+    LaunchedEffect(uiState.verificationId, uiState.isLoggedIn) {
+        if (!uiState.isLoggedIn) uiState.verificationId?.let { onOtpSent(it) }
     }
 
     Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(BgDeepNavy, BgBlack)))) {
@@ -406,7 +408,7 @@ fun OtpVerifyScreen(
             Text("Enter the 6-digit code sent to your phone", style = MaterialTheme.typography.bodyMedium.copy(color = SilverMid),
                 textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 8.dp))
             Spacer(Modifier.height(24.dp))
-            OutlinedTextField(value = otp, onValueChange = { if (it.length <= 6) otp = it },
+            OutlinedTextField(value = otp, onValueChange = { otp = it.filter(Char::isDigit).take(6) },
                 label = { Text("OTP Code", color = SilverDark) },
                 leadingIcon = { Icon(Icons.Filled.Password, null, tint = GoldPrimary) },
                 modifier = Modifier.fillMaxWidth(),

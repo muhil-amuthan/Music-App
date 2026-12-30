@@ -1,4 +1,4 @@
-﻿name: Build Muhil Music APK
+name: Build Muhil Music APK
 
 on:
   push:
@@ -43,13 +43,15 @@ jobs:
           echo "Accepting Android SDK licenses..."
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
 
-      - name: Verify google-services.json present
+      - name: Install Android platform and build tools
+        run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
+
+      - name: Check optional Firebase configuration
         run: |
           if [ -f "muhilmusic/google-services.json" ]; then
             echo "google-services.json found - Firebase build enabled."
           else
-            echo "ERROR: muhilmusic/google-services.json is missing!"
-            exit 1
+            echo "No Firebase configuration; building guest mode."
           fi
 
       - name: Ensure Debug Keystore
@@ -70,9 +72,9 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build Muhil Music Debug APK
-        run: ./gradlew :muhilmusic:assembleDebug --stacktrace --no-daemon
+        run: ./gradlew :muhilmusic:assembleDebug :muhilmusic:testDebugUnitTest --configure-on-demand --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process --stacktrace --no-daemon
         env:
-          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.daemon=false"
+          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx2g -Dorg.gradle.daemon=false"
 
       - name: Verify Muhil Music APK Generated
         id: verify_apk

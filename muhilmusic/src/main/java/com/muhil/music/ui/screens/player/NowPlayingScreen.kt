@@ -4,6 +4,8 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -32,6 +34,23 @@ fun NowPlayingScreen(
     val uiState by viewModel.uiState.collectAsState()
     val playback by viewModel.playbackState.collectAsState()
     val song = playback.currentSong
+    var showQueue by remember { mutableStateOf(false) }
+    if (showQueue) {
+        AlertDialog(
+            onDismissRequest = { showQueue = false },
+            title = { Text("Playing queue") },
+            text = {
+                if (playback.queue.isEmpty()) Text("The queue is empty")
+                else LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                    itemsIndexed(playback.queue) { index, item ->
+                        SongListItem(song = item, isPlaying = index == playback.queueIndex,
+                            onClick = { viewModel.playSongs(playback.queue, index); showQueue = false })
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showQueue = false }) { Text("Close") } }
+        )
+    }
 
     Box(
         modifier = Modifier
@@ -41,6 +60,7 @@ fun NowPlayingScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -115,7 +135,7 @@ fun NowPlayingScreen(
                         }
                     }
                 }
-                IconButton(onClick = { song?.let { viewModel.toggleFavorite(it.id) } }) {
+                IconButton(onClick = { song?.let { viewModel.toggleFavorite(it) } }) {
                     Icon(
                         imageVector = if (song != null && song.id in uiState.favoriteSongIds)
                             Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
@@ -210,8 +230,9 @@ fun NowPlayingScreen(
 
             Spacer(Modifier.height(20.dp))
 
+            playback.error?.let { Text(it, color = ErrorRed) }
             // Queue button
-            TextButton(onClick = { /* TODO: Show queue */ }) {
+            TextButton(onClick = { showQueue = true }) {
                 Icon(Icons.Rounded.QueueMusic, contentDescription = null, tint = GoldPrimary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Queue", style = MaterialTheme.typography.labelLarge.copy(color = GoldPrimary))
