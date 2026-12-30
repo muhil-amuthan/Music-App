@@ -1,4 +1,4 @@
-﻿package com.muhil.music.ui.screens.auth
+package com.muhil.music.ui.screens.auth
 
 import android.app.Activity
 import androidx.lifecycle.ViewModel
@@ -8,6 +8,7 @@ import com.google.firebase.auth.PhoneAuthOptions
 import com.google.firebase.auth.PhoneAuthProvider
 import com.muhil.music.data.repository.AuthRepository
 import com.muhil.music.data.repository.AuthResult
+import com.muhil.music.domain.model.LibraryPolicy
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -32,6 +33,7 @@ class AuthViewModel @Inject constructor(
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
     val isLoggedIn: Boolean get() = authRepo.currentUser != null
+    val currentUser get() = authRepo.currentUser
 
     init {
         viewModelScope.launch {
@@ -78,8 +80,11 @@ class AuthViewModel @Inject constructor(
         val callbacks = object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
             override fun onVerificationCompleted(credential: PhoneAuthCredential) {
                 viewModelScope.launch {
-                    authRepo.signInWithPhoneCredential(credential)
-                    _uiState.update { it.copy(isLoading = false, isLoggedIn = true) }
+                    when (val result = authRepo.signInWithPhoneCredential(credential)) {
+                        is AuthResult.Success -> _uiState.update { it.copy(isLoading = false, isLoggedIn = true) }
+                        is AuthResult.Error -> _uiState.update { it.copy(isLoading = false, error = result.message) }
+                        else -> _uiState.update { it.copy(isLoading = false) }
+                    }
                 }
             }
             override fun onVerificationFailed(e: com.google.firebase.FirebaseException) {
@@ -89,18 +94,34 @@ class AuthViewModel @Inject constructor(
                 _uiState.update { it.copy(isLoading = false, verificationSent = true, verificationId = verificationId) }
             }
         }
-        val options = PhoneAuthOptions.newBuilder(com.google.firebase.auth.FirebaseAuth.getInstance())
-            .setPhoneNumber(phoneNumber)
+        if (!LibraryPolicy.validPhone(phoneNumber)) {
+            _uiState.update { it.copy(isLoading = false, error = "Enter a valid international number, e.g. +919876543210.") }
+            return
+        }
+        val auth = authRepo.firebaseAuth ?: run {
+            _uiState.update { it.copy(isLoading = false, error = "Phone sign-in is unavailable; you can use guest mode.") }
+            return
+        }
+        val options = PhoneAuthOptions.newBuilder(auth)
+            .setPhoneNumber(LibraryPolicy.normalizePhone(phoneNumber))
             .setTimeout(60L, TimeUnit.SECONDS)
             .setActivity(activity)
             .setCallbacks(callbacks)
             .build()
-        PhoneAuthProvider.verifyPhoneNumber(options)
+        try {
+            PhoneAuthProvider.verifyPhoneNumber(options)
+        } catch (e: Exception) {
+            _uiState.update { it.copy(isLoading = false, error = e.message ?: "Unable to send verification code.") }
+        }
     }
 
     fun verifyOtp(verificationId: String, code: String) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
+            if (!LibraryPolicy.validOtp(verificationId, code)) {
+                _uiState.update { it.copy(isLoading = false, error = "Invalid verification code. Request a new one.") }
+                return@launch
+            }
             val credential = PhoneAuthProvider.getCredential(verificationId, code)
             when (val result = authRepo.signInWithPhoneCredential(credential)) {
                 is AuthResult.Success -> _uiState.update { it.copy(isLoading = false, isLoggedIn = true) }

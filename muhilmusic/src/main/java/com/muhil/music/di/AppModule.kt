@@ -1,12 +1,10 @@
-﻿package com.muhil.music.di
+package com.muhil.music.di
 
 import android.content.Context
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.room.Room
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FirebaseFirestore
 import com.muhil.music.data.local.dao.*
 import com.muhil.music.data.local.db.MuhilDatabase
 import dagger.Module
@@ -24,7 +22,6 @@ object AppModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): MuhilDatabase =
         Room.databaseBuilder(context, MuhilDatabase::class.java, "muhil_music.db")
-            .fallbackToDestructiveMigration()
             .build()
 
     @Provides fun provideFavoriteDao(db: MuhilDatabase): FavoriteDao = db.favoriteDao()
@@ -33,15 +30,6 @@ object AppModule {
     @Provides fun provideLyricsDao(db: MuhilDatabase): LyricsDao = db.lyricsDao()
 
     @Provides
-    @Singleton
-    fun provideFirebaseAuth(): FirebaseAuth = FirebaseAuth.getInstance()
-
-    @Provides
-    @Singleton
-    fun provideFirestore(): FirebaseFirestore = FirebaseFirestore.getInstance()
-
-    @Provides
-    @Singleton
     fun provideExoPlayer(@ApplicationContext context: Context): ExoPlayer {
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)

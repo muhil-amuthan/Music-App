@@ -1,4 +1,4 @@
-﻿package com.muhil.music.data.local.dao
+package com.muhil.music.data.local.dao
 
 import androidx.room.*
 import com.muhil.music.data.local.entity.*
@@ -45,11 +45,25 @@ interface PlaylistDao {
     @Query("DELETE FROM playlists WHERE id = :id")
     suspend fun deletePlaylist(id: String)
 
-    @Query("SELECT * FROM playlist_songs WHERE playlistId = :playlistId ORDER BY position ASC")
+    @Query("SELECT * FROM playlist_songs WHERE playlistId = :playlistId ORDER BY position ASC, addedAt ASC, songId ASC")
     fun getPlaylistSongs(playlistId: String): Flow<List<PlaylistSongEntity>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM playlist_songs WHERE playlistId = :playlistId")
+    suspend fun nextPosition(playlistId: String): Int
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun addSongToPlaylist(song: PlaylistSongEntity)
+
+    @Transaction
+    suspend fun appendSongToPlaylist(song: PlaylistSongEntity) {
+        addSongToPlaylist(song.copy(position = nextPosition(song.playlistId)))
+    }
+
+    @Transaction
+    suspend fun removePlaylist(id: String) {
+        clearPlaylist(id)
+        deletePlaylist(id)
+    }
 
     @Query("DELETE FROM playlist_songs WHERE playlistId = :playlistId AND songId = :songId")
     suspend fun removeSongFromPlaylist(playlistId: String, songId: Long)

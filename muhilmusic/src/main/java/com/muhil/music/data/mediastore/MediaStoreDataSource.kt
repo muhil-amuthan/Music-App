@@ -1,4 +1,4 @@
-﻿package com.muhil.music.data.mediastore
+package com.muhil.music.data.mediastore
 
 import android.content.ContentResolver
 import android.content.ContentUris
@@ -28,12 +28,11 @@ class MediaStoreDataSource @Inject constructor(
             MediaStore.Audio.Media.ALBUM,
             MediaStore.Audio.Media.ALBUM_ID,
             MediaStore.Audio.Media.DURATION,
-            MediaStore.Audio.Media.DATA,
             MediaStore.Audio.Media.DATE_ADDED,
             MediaStore.Audio.Media.TRACK,
             MediaStore.Audio.Media.SIZE
         )
-        val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} > 30000"
+        val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} > 0"
         val sortOrder = "${MediaStore.Audio.Media.TITLE} ASC"
 
         context.contentResolver.query(uri, projection, selection, null, sortOrder)?.use { cursor ->
@@ -43,7 +42,6 @@ class MediaStoreDataSource @Inject constructor(
             val albumCol   = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
             val albumIdCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
             val durCol     = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
-            val dataCol    = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA)
             val dateCol    = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
             val trackCol   = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK)
             val sizeCol    = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE)

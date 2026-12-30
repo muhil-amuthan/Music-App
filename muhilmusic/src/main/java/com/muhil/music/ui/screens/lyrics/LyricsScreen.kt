@@ -38,7 +38,7 @@ fun LyricsScreen(
 
     LaunchedEffect(currentLine) {
         if (currentLine >= 0) {
-            listState.animateScrollToItem(currentLine.coerceAtLeast(0), scrollOffset = -200)
+            if (lyricsState is LyricsState.Synced && currentLine < (lyricsState as LyricsState.Synced).lines.size) listState.animateScrollToItem(currentLine)
         }
     }
 

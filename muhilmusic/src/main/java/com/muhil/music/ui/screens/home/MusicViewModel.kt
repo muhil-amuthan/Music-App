@@ -7,6 +7,7 @@ import com.muhil.music.data.repository.MusicRepository
 import com.muhil.music.domain.model.*
 import com.muhil.music.media.MuhilPlayerController
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
@@ -32,9 +33,11 @@ data class MusicUiState(
     val isSearching: Boolean = false,
     val isLoading: Boolean = false,
     val error: String? = null,
-    val hasPermission: Boolean = false
+    val hasPermission: Boolean = false,
+    val isLocalLoading: Boolean = false,
+    val localError: String? = null
 ) {
-    val allSongs: List<Song> get() = featuredSongs.ifEmpty { localSongs }
+    val allSongs: List<Song> get() = (localSongs + featuredSongs).distinctBy { it.isOnline to it.id }
     val albums: List<Album> get() = trendingAlbums.ifEmpty { localAlbums }
     val artists: List<Artist> get() = topArtists.ifEmpty { localArtists }
 }
@@ -51,10 +54,13 @@ class MusicViewModel @Inject constructor(
     val playbackState: StateFlow<PlaybackState> = playerController.playbackState
 
     private var searchJob: Job? = null
+    private var genreJob: Job? = null
+    private var localJob: Job? = null
 
     init {
         observeFavorites()
         observeRecentlyPlayed()
+        observePlaybackHistory()
         loadHomeContent()
     }
 
@@ -76,6 +82,19 @@ class MusicViewModel @Inject constructor(
             repository.getRecentlyPlayed().collect { recent ->
                 _uiState.update { it.copy(recentlyPlayed = recent) }
             }
+        }
+    }
+
+    private fun observePlaybackHistory() {
+        viewModelScope.launch {
+            playbackState.map { if (it.isPlaying) it.currentSong else null }
+                .filterNotNull()
+                .distinctUntilChangedBy { it.isOnline to it.id }
+                .collect { song ->
+                    try { repository.addToRecentlyPlayed(song) }
+                    catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { Timber.e(e, "Unable to save listening history") }
+                }
         }
     }
 
@@ -110,11 +129,14 @@ class MusicViewModel @Inject constructor(
      */
     fun selectGenre(genre: String) {
         if (_uiState.value.selectedGenre == genre && _uiState.value.genreSongs.isNotEmpty()) return
-        viewModelScope.launch {
-            _uiState.update { it.copy(selectedGenre = genre, isLoading = true) }
+        genreJob?.cancel()
+        genreJob = viewModelScope.launch {
+            _uiState.update { it.copy(selectedGenre = genre, genreSongs = emptyList(), isLoading = true) }
             try {
                 val songs = repository.getGenreSongs(genre)
                 _uiState.update { it.copy(genreSongs = songs, isLoading = false) }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Timber.e(e, "Error fetching genre songs: $genre")
                 _uiState.update { it.copy(isLoading = false) }
@@ -139,11 +161,13 @@ class MusicViewModel @Inject constructor(
             return
         }
 
+        _uiState.update { it.copy(isSearching = true, searchResults = emptyList(), searchArtists = emptyList(), searchAlbums = emptyList()) }
         searchJob = viewModelScope.launch {
             delay(350)
-            _uiState.update { it.copy(isSearching = true) }
             try {
-                val songs = repository.searchOnlineSongs(query)
+                val local = LibraryPolicy.filter(_uiState.value.localSongs, query)
+                _uiState.update { it.copy(searchResults = local) }
+                val songs = local + repository.searchOnlineSongs(query)
                 val artists = repository.searchOnlineArtists(query)
                 val albums = repository.searchOnlineAlbums(query)
 
@@ -155,6 +179,8 @@ class MusicViewModel @Inject constructor(
                         isSearching = false
                     )
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Timber.e(e, "Error during web search")
                 _uiState.update { it.copy(isSearching = false) }
@@ -166,22 +192,32 @@ class MusicViewModel @Inject constructor(
      * Secondary feature: scans local phone storage if user chooses to view local MP3s.
      */
     fun loadLocalLibrary(hasPermission: Boolean) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(hasPermission = hasPermission) }
+        localJob?.cancel()
+        localJob = viewModelScope.launch {
+            _uiState.update {
+                if (hasPermission) it.copy(hasPermission = true, isLocalLoading = true, localError = null)
+                else it.copy(hasPermission = false, isLocalLoading = false, localError = null, localSongs = emptyList(), localAlbums = emptyList(), localArtists = emptyList())
+            }
             if (hasPermission) {
                 try {
                     val songs = repository.getLocalSongs()
-                    val albums = repository.getLocalAlbums()
-                    val artists = repository.getLocalArtists()
+                    val albums = repository.getLocalAlbums(songs)
+                    val artists = repository.getLocalArtists(songs)
                     _uiState.update {
                         it.copy(
                             localSongs = songs,
                             localAlbums = albums,
-                            localArtists = artists
+                            localArtists = artists,
+                            isLocalLoading = false
                         )
                     }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: SecurityException) {
+                    _uiState.update { it.copy(isLocalLoading = false, hasPermission = false, localError = "Audio permission was revoked.", localSongs = emptyList(), localAlbums = emptyList(), localArtists = emptyList()) }
                 } catch (e: Exception) {
                     Timber.e(e, "Error loading local MP3 library")
+                    _uiState.update { it.copy(isLocalLoading = false, localError = "Unable to scan local audio. Try again.") }
                 }
             }
         }
@@ -199,16 +235,13 @@ class MusicViewModel @Inject constructor(
         val queue = if (currentQueue.any { it.id == song.id }) currentQueue else listOf(song) + currentQueue
         val idx = queue.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
         playerController.playSongs(queue, idx)
-        viewModelScope.launch { repository.addToRecentlyPlayed(song) }
     }
 
     fun playSongs(songs: List<Song>, startIndex: Int = 0) {
         playerController.playSongs(songs, startIndex)
-        songs.getOrNull(startIndex)?.let { song ->
-            viewModelScope.launch { repository.addToRecentlyPlayed(song) }
-        }
     }
 
+    fun stopPlayback() = playerController.stopPlayback()
     fun togglePlayPause() = playerController.togglePlayPause()
     fun next() = playerController.next()
     fun previous() = playerController.previous()
@@ -232,6 +265,7 @@ class MusicViewModel @Inject constructor(
             ?: _uiState.value.genreSongs.find { it.id == songId }
             ?: _uiState.value.localSongs.find { it.id == songId }
             ?: _uiState.value.favoriteSongs.find { it.id == songId }
+            ?: playbackState.value.currentSong?.takeIf { it.id == songId }
 
         if (song != null) {
             toggleFavorite(song)

@@ -2,6 +2,8 @@ package com.muhil.music.ui.screens.home
 
 import android.Manifest
 import android.os.Build
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
@@ -15,6 +17,7 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -38,11 +41,13 @@ fun HomeScreen(
     val uiState by viewModel.uiState.collectAsState()
     val playbackState by viewModel.playbackState.collectAsState()
 
-    // Permission launcher for secondary local MP3 feature
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted -> viewModel.loadLocalLibrary(granted) }
-
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+        if (ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED) {
+            viewModel.loadLocalLibrary(true)
+        }
+    }
     val genres = remember {
         listOf("All", "Pop", "Rock", "Hip-Hop", "R&B", "Electronic", "Tamil", "Bollywood", "Classical", "Indie")
     }
@@ -82,10 +87,7 @@ fun HomeScreen(
                     HomeQuickNavRow(
                         navController = navController,
                         onLocalClick = {
-                            val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-                                Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
-                            permissionLauncher.launch(permission)
-                            navController.navigate(Screen.AllSongs.route)
+                            navController.navigate(Screen.LocalSongs.route)
                         }
                     )
                 }
@@ -129,7 +131,7 @@ fun HomeScreen(
                 // 5. Genre-Specific Songs (when a specific genre is selected)
                 if (uiState.selectedGenre != "All" && uiState.genreSongs.isNotEmpty()) {
                     item {
-                        SectionHeader("${uiState.selectedGenre} Hits") {}
+                        SectionHeader("${uiState.selectedGenre} Hits") { navController.navigate(Screen.Search.route(uiState.selectedGenre)) }
                     }
                     item {
                         LazyRow(
@@ -195,7 +197,7 @@ fun HomeScreen(
                 // 7. Popular Artists
                 if (uiState.topArtists.isNotEmpty()) {
                     item {
-                        SectionHeader("Popular Artists") {}
+                        SectionHeader("Popular Artists") { navController.navigate(Screen.Artists.route) }
                     }
                     item {
                         LazyRow(
@@ -206,8 +208,7 @@ fun HomeScreen(
                                 ArtistCircleCard(
                                     artist = artist,
                                     onClick = {
-                                        viewModel.search(artist.name)
-                                        navController.navigate(Screen.Search.route)
+                                        navController.navigate(Screen.Search.route(artist.name))
                                     }
                                 )
                             }
@@ -218,7 +219,7 @@ fun HomeScreen(
                 // 8. Trending Albums
                 if (uiState.trendingAlbums.isNotEmpty()) {
                     item {
-                        SectionHeader("Trending Albums") {}
+                        SectionHeader("Trending Albums") { navController.navigate(Screen.Albums.route) }
                     }
                     item {
                         LazyRow(
@@ -229,8 +230,7 @@ fun HomeScreen(
                                 AlbumSquareCard(
                                     album = album,
                                     onClick = {
-                                        viewModel.search(album.title)
-                                        navController.navigate(Screen.Search.route)
+                                        navController.navigate(Screen.Search.route(album.title))
                                     }
                                 )
                             }
@@ -293,10 +293,7 @@ fun HomeScreen(
                     Spacer(Modifier.height(16.dp))
                     Surface(
                         onClick = {
-                            val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-                                Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
-                            permissionLauncher.launch(permission)
-                            navController.navigate(Screen.AllSongs.route)
+                            navController.navigate(Screen.LocalSongs.route)
                         },
                         shape = RoundedCornerShape(16.dp),
                         color = BgCard,

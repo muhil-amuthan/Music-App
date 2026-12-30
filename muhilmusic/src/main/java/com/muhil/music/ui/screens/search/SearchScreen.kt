@@ -26,11 +26,12 @@ import com.muhil.music.ui.theme.*
 @Composable
 fun SearchScreen(
     viewModel: MusicViewModel = hiltViewModel(),
-    navController: NavController
+    navController: NavController,
+    initialQuery: String = ""
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val playback by viewModel.playbackState.collectAsState()
-    var query by remember { mutableStateOf("") }
+    var query by remember(initialQuery) { mutableStateOf(initialQuery) }
     var selectedTab by remember { mutableStateOf(0) }
     val tabs = remember { listOf("All", "Songs", "Artists", "Albums") }
 
@@ -163,7 +164,7 @@ fun SearchScreen(
                         }
                     }
                 }
-            } else if (uiState.isSearching) {
+            } else if (uiState.isSearching && uiState.searchResults.isEmpty()) {
                 // Loading spinner
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -183,6 +184,16 @@ fun SearchScreen(
                                 modifier = Modifier.fillMaxSize(),
                                 contentPadding = PaddingValues(bottom = 80.dp)
                             ) {
+                                if (uiState.searchArtists.isNotEmpty()) {
+                                    item {
+                                        TextButton(onClick = { selectedTab = 2 }) { Text("View artists (${uiState.searchArtists.size})", color = GoldPrimary) }
+                                    }
+                                }
+                                if (uiState.searchAlbums.isNotEmpty()) {
+                                    item {
+                                        TextButton(onClick = { selectedTab = 3 }) { Text("View albums (${uiState.searchAlbums.size})", color = GoldPrimary) }
+                                    }
+                                }
                                 if (uiState.searchResults.isNotEmpty()) {
                                     item {
                                         Text(
@@ -199,10 +210,10 @@ fun SearchScreen(
                                             isFavorite = song.id in uiState.favoriteSongIds,
                                             isPlaying = playback.currentSong?.id == song.id && playback.isPlaying,
                                             onClick = {
-                                                viewModel.playSong(song)
+                                                viewModel.playSongs(uiState.searchResults, uiState.searchResults.indexOf(song))
                                                 navController.navigate(Screen.NowPlaying.route)
                                             },
-                                            onFavoriteClick = { viewModel.toggleFavorite(song.id) }
+                                            onFavoriteClick = { viewModel.toggleFavorite(song) }
                                         )
                                         GoldDivider(modifier = Modifier.padding(horizontal = 16.dp))
                                     }
@@ -224,10 +235,10 @@ fun SearchScreen(
                                         isFavorite = song.id in uiState.favoriteSongIds,
                                         isPlaying = playback.currentSong?.id == song.id && playback.isPlaying,
                                         onClick = {
-                                            viewModel.playSong(song)
+                                            viewModel.playSongs(uiState.searchResults, uiState.searchResults.indexOf(song))
                                             navController.navigate(Screen.NowPlaying.route)
                                         },
-                                        onFavoriteClick = { viewModel.toggleFavorite(song.id) }
+                                        onFavoriteClick = { viewModel.toggleFavorite(song) }
                                     )
                                     GoldDivider(modifier = Modifier.padding(horizontal = 16.dp))
                                 }

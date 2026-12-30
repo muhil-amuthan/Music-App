@@ -1,10 +1,12 @@
 package com.muhil.music.data.repository
 
+import android.content.Context
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.PhoneAuthCredential
-import com.google.firebase.auth.PhoneAuthOptions
-import com.google.firebase.auth.PhoneAuthProvider
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -12,7 +14,6 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 sealed class AuthResult {
     data class Success(val user: FirebaseUser? = null) : AuthResult()
@@ -21,69 +22,67 @@ sealed class AuthResult {
 }
 
 @Singleton
-class AuthRepository @Inject constructor(
-    private val auth: FirebaseAuth
-) {
-    private val _authState = MutableStateFlow<FirebaseUser?>(auth.currentUser)
-    val authState: Flow<FirebaseUser?> = _authState.asStateFlow()
+class AuthRepository @Inject constructor(@ApplicationContext context: Context) {
+    // Builds without Google Services should still support the existing guest mode.
+    val firebaseAuth: FirebaseAuth? =
+        if (FirebaseApp.getApps(context).isEmpty()) null
+        else runCatching { FirebaseAuth.getInstance() }.getOrNull()
 
-    val currentUser: FirebaseUser? get() = auth.currentUser
+    private val _authState = MutableStateFlow(firebaseAuth?.currentUser)
+    val authState: Flow<FirebaseUser?> = _authState.asStateFlow()
+    val currentUser: FirebaseUser? get() = firebaseAuth?.currentUser
 
     init {
-        auth.addAuthStateListener { firebaseAuth ->
-            _authState.value = firebaseAuth.currentUser
+        firebaseAuth?.addAuthStateListener { _authState.value = it.currentUser }
+    }
+
+    private suspend fun perform(
+        action: (FirebaseAuth, CancellableContinuation<AuthResult>) -> Unit
+    ): AuthResult {
+        val auth = firebaseAuth ?: return AuthResult.Error("Sign-in is unavailable. Configure Firebase or use guest mode.")
+        return suspendCancellableCoroutine { cont ->
+            try {
+                action(auth, cont)
+            } catch (e: Exception) {
+                if (cont.isActive) cont.resume(AuthResult.Error(e.message ?: "Authentication failed"))
+            }
         }
     }
 
-    suspend fun signInWithEmail(email: String, password: String): AuthResult =
-        suspendCancellableCoroutine { cont ->
-            auth.signInWithEmailAndPassword(email, password)
-                .addOnSuccessListener { result ->
-                    result.user?.let { cont.resume(AuthResult.Success(it)) }
-                        ?: cont.resume(AuthResult.Error("No user returned"))
-                }
-                .addOnFailureListener { e ->
-                    cont.resume(AuthResult.Error(e.message ?: "Sign-in failed"))
-                }
-        }
-
-    suspend fun createAccount(email: String, password: String): AuthResult =
-        suspendCancellableCoroutine { cont ->
-            auth.createUserWithEmailAndPassword(email, password)
-                .addOnSuccessListener { result ->
-                    result.user?.sendEmailVerification()
-                    result.user?.let { cont.resume(AuthResult.Success(it)) }
-                        ?: cont.resume(AuthResult.Error("No user returned"))
-                }
-                .addOnFailureListener { e ->
-                    cont.resume(AuthResult.Error(e.message ?: "Registration failed"))
-                }
-        }
-
-    suspend fun resetPassword(email: String): AuthResult =
-        suspendCancellableCoroutine { cont ->
-            auth.sendPasswordResetEmail(email)
-                .addOnSuccessListener {
-                    cont.resume(AuthResult.Success(auth.currentUser))
-                }
-                .addOnFailureListener { e ->
-                    cont.resume(AuthResult.Error(e.message ?: "Reset failed"))
-                }
-        }
-
-    suspend fun signInWithPhoneCredential(credential: PhoneAuthCredential): AuthResult =
-        suspendCancellableCoroutine { cont ->
-            auth.signInWithCredential(credential)
-                .addOnSuccessListener { result ->
-                    result.user?.let { cont.resume(AuthResult.Success(it)) }
-                        ?: cont.resume(AuthResult.Error("No user returned"))
-                }
-                .addOnFailureListener { e ->
-                    cont.resume(AuthResult.Error(e.message ?: "Phone sign-in failed"))
-                }
-        }
-
-    fun signOut() {
-        auth.signOut()
+    private fun CancellableContinuation<AuthResult>.finish(result: AuthResult) {
+        if (isActive) resume(result)
     }
+
+    suspend fun signInWithEmail(email: String, password: String): AuthResult = perform { auth, cont ->
+        auth.signInWithEmailAndPassword(email.trim(), password)
+            .addOnSuccessListener { result ->
+                cont.finish(result.user?.let { AuthResult.Success(it) } ?: AuthResult.Error("No user returned"))
+            }
+            .addOnFailureListener { cont.finish(AuthResult.Error(it.message ?: "Sign-in failed")) }
+    }
+
+    suspend fun createAccount(email: String, password: String): AuthResult = perform { auth, cont ->
+        auth.createUserWithEmailAndPassword(email.trim(), password)
+            .addOnSuccessListener { result ->
+                result.user?.sendEmailVerification()
+                cont.finish(result.user?.let { AuthResult.Success(it) } ?: AuthResult.Error("No user returned"))
+            }
+            .addOnFailureListener { cont.finish(AuthResult.Error(it.message ?: "Registration failed")) }
+    }
+
+    suspend fun resetPassword(email: String): AuthResult = perform { auth, cont ->
+        auth.sendPasswordResetEmail(email.trim())
+            .addOnSuccessListener { cont.finish(AuthResult.Success(auth.currentUser)) }
+            .addOnFailureListener { cont.finish(AuthResult.Error(it.message ?: "Reset failed")) }
+    }
+
+    suspend fun signInWithPhoneCredential(credential: PhoneAuthCredential): AuthResult = perform { auth, cont ->
+        auth.signInWithCredential(credential)
+            .addOnSuccessListener { result ->
+                cont.finish(result.user?.let { AuthResult.Success(it) } ?: AuthResult.Error("No user returned"))
+            }
+            .addOnFailureListener { cont.finish(AuthResult.Error(it.message ?: "Phone sign-in failed")) }
+    }
+
+    fun signOut() { firebaseAuth?.signOut() }
 }
