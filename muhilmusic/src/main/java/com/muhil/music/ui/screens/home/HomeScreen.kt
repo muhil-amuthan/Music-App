@@ -143,7 +143,7 @@ fun HomeScreen(
                                     song = song,
                                     isPlaying = playbackState.currentSong?.id == song.id && playbackState.isPlaying,
                                     onClick = {
-                                        viewModel.playSong(song)
+                                        viewModel.playSongs(uiState.genreSongs, uiState.genreSongs.indexOf(song))
                                         navController.navigate(Screen.NowPlaying.route)
                                     }
                                 )
@@ -185,7 +185,7 @@ fun HomeScreen(
                                     song = song,
                                     isPlaying = playbackState.currentSong?.id == song.id && playbackState.isPlaying,
                                     onClick = {
-                                        viewModel.playSong(song)
+                                        viewModel.playSongs(uiState.featuredSongs, uiState.featuredSongs.indexOf(song))
                                         navController.navigate(Screen.NowPlaying.route)
                                     }
                                 )

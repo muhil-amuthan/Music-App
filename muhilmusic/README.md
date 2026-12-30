@@ -9,7 +9,7 @@ Muhil Music is the `:muhilmusic` Android module (package `com.muhil.music`) with
 - Build and run unit tests from the repository root:
 
 ```sh
-bash gradlew :muhilmusic:assembleDebug :muhilmusic:testDebugUnitTest --configure-on-demand
+bash gradlew :muhilmusic:assembleDebug :muhilmusic:testDebugUnitTest --configure-on-demand --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process
 ```
 
 The debug APK is written to `muhilmusic/build/outputs/apk/debug/`. A debug APK cannot update a copy signed with a different key. Preserve local app data before changing installations.

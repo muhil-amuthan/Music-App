@@ -72,9 +72,9 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build Muhil Music Debug APK
-        run: ./gradlew :muhilmusic:assembleDebug :muhilmusic:testDebugUnitTest --configure-on-demand --stacktrace --no-daemon
+        run: ./gradlew :muhilmusic:assembleDebug :muhilmusic:testDebugUnitTest --configure-on-demand --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process --stacktrace --no-daemon
         env:
-          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.daemon=false"
+          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx2g -Dorg.gradle.daemon=false"
 
       - name: Verify Muhil Music APK Generated
         id: verify_apk

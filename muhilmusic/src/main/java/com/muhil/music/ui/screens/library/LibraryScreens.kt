@@ -229,7 +229,7 @@ fun FavoritesScreen(
                     SongListItem(
                         song = song, isFavorite = true,
                         isPlaying = playback.currentSong?.id == song.id && playback.isPlaying,
-                        onClick = { viewModel.playSong(song); navController.navigate(Screen.NowPlaying.route) },
+                        onClick = { viewModel.playSongs(favSongs, favSongs.indexOf(song)); navController.navigate(Screen.NowPlaying.route) },
                         onFavoriteClick = { viewModel.toggleFavorite(song) }
                     )
                     GoldDivider(modifier = Modifier.padding(horizontal = 16.dp))
@@ -252,13 +252,13 @@ fun RecentlyPlayedScreen(
         topBar = { MuhilTopBar(title = "Recently Played", onBack = { navController.popBackStack() }) }
     ) { padding ->
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
-            items(uiState.recentlyPlayed) { recent ->
-                val song = uiState.allSongs.find { it.id == recent.songId } ?: recent.toSong()
+            itemsIndexed(uiState.recentlyPlayed) { index, recent ->
+                val recentSongs = uiState.recentlyPlayed.map { it.toSong() }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
-                            viewModel.playSong(song)
+                            viewModel.playSongs(recentSongs, index)
                             navController.navigate(Screen.NowPlaying.route)
                         }
                         .padding(horizontal = 16.dp, vertical = 10.dp),
