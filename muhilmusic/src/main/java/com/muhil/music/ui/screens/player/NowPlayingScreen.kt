@@ -55,7 +55,7 @@ fun NowPlayingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(BgDeepNavy, BgBlack, BgBlack)))
+            .background(isaiBackdrop())
     ) {
         Column(
             modifier = Modifier
@@ -149,7 +149,7 @@ fun NowPlayingScreen(
             Spacer(Modifier.height(24.dp))
 
             // Progress bar
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth().isaiGlassPanel().padding(horizontal = 16.dp, vertical = 8.dp)) {
                 Slider(
                     value = playback.progress,
                     onValueChange = { viewModel.seekTo((it * playback.durationMs).toLong()) },
@@ -170,7 +170,7 @@ fun NowPlayingScreen(
 
             // Controls
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().isaiGlassPanel(24.dp).padding(vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {

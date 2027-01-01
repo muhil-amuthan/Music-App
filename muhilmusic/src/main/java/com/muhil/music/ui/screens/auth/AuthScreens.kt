@@ -47,13 +47,13 @@ fun SplashScreen(
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             AsyncImage(
-                model = "android.resource://com.muhil.music/drawable/muhil_logo",
-                contentDescription = "Muhil Music Logo",
+                model = "android.resource://com.muhil.music/drawable/isai_logo",
+                contentDescription = "Isai Logo",
                 modifier = Modifier.size(140.dp)
             )
             Spacer(Modifier.height(24.dp))
             Text(
-                "Muhil Music",
+                "Isai",
                 style = MaterialTheme.typography.headlineLarge.copy(
                     fontWeight = FontWeight.ExtraBold,
                     brush = Brush.horizontalGradient(listOf(GoldDark, GoldPrimary, GoldLight))
@@ -91,7 +91,7 @@ fun LoginScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(
-                brush = Brush.verticalGradient(listOf(BgDeepNavy, BgBlack))
+                brush = isaiBackdrop()
             )
     ) {
         Column(
@@ -103,13 +103,13 @@ fun LoginScreen(
         ) {
             Spacer(Modifier.height(80.dp))
             AsyncImage(
-                model = "android.resource://com.muhil.music/drawable/muhil_logo",
+                model = "android.resource://com.muhil.music/drawable/isai_logo",
                 contentDescription = "Logo",
                 modifier = Modifier.size(100.dp)
             )
             Spacer(Modifier.height(16.dp))
             Text(
-                "Muhil Music",
+                "Isai",
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontWeight = FontWeight.ExtraBold,
                     brush = Brush.horizontalGradient(listOf(GoldDark, GoldPrimary, GoldLight))
@@ -122,7 +122,7 @@ fun LoginScreen(
             Spacer(Modifier.height(40.dp))
 
             if (!viewModel.authAvailable) {
-                Text("Sign-in is unavailable in this build. Explore as Guest below.", color = SilverLight, textAlign = TextAlign.Center)
+                Text("Sign-in is unavailable in this build. Please install a configured Isai build.", color = SilverLight, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(12.dp))
             }
 
@@ -176,11 +176,10 @@ fun LoginScreen(
                 enabled = viewModel.authAvailable && !uiState.isLoading && email.isNotBlank() && password.isNotBlank()
             )
 
-            Spacer(Modifier.height(20.dp))
-            Text("Or continue with", color = SilverDark, style = MaterialTheme.typography.labelMedium)
-            Spacer(Modifier.height(12.dp))
-
             if (viewModel.phoneAuthAvailable) {
+                Spacer(Modifier.height(20.dp))
+                Text("Or continue with", color = SilverDark, style = MaterialTheme.typography.labelMedium)
+                Spacer(Modifier.height(12.dp))
                 OutlinedButton(
                     onClick = onNavigateToPhone,
                     modifier = Modifier.fillMaxWidth().height(48.dp),
@@ -193,18 +192,8 @@ fun LoginScreen(
                     Text("Continue with Phone")
                 }
             }
-
-            Spacer(Modifier.height(10.dp))
-
-            TextButton(
-                onClick = onNavigateToHome,
-                modifier = Modifier.fillMaxWidth().height(44.dp)
-            ) {
-                Icon(Icons.Rounded.Explore, contentDescription = null, tint = SilverMid, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Explore as Guest", color = SilverLight, style = MaterialTheme.typography.bodyMedium)
-            }
-
+            Spacer(Modifier.height(16.dp))
+            Text("Sign in to continue listening.", style = MaterialTheme.typography.bodySmall, color = SilverMid)
             Spacer(Modifier.height(24.dp))
             Row {
                 Text("Don't have an account? ", color = SilverDark)
@@ -235,20 +224,20 @@ fun RegisterScreen(
     LaunchedEffect(uiState.isLoggedIn) { if (uiState.isLoggedIn) onRegistered() }
 
     Box(
-        modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(BgDeepNavy, BgBlack)))
+        modifier = Modifier.fillMaxSize().background(isaiBackdrop())
     ) {
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(28.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(Modifier.height(60.dp))
-            AsyncImage(model = "android.resource://com.muhil.music/drawable/muhil_logo", contentDescription = null, modifier = Modifier.size(80.dp))
+            AsyncImage(model = "android.resource://com.muhil.music/drawable/isai_logo", contentDescription = null, modifier = Modifier.size(80.dp))
             Spacer(Modifier.height(16.dp))
             Text("Create Account", style = MaterialTheme.typography.headlineMedium.copy(
                 fontWeight = FontWeight.ExtraBold,
                 brush = Brush.horizontalGradient(listOf(GoldDark, GoldPrimary, GoldLight))
             ))
-            Text("Join Muhil Music", style = MaterialTheme.typography.bodySmall.copy(color = SilverMid))
+            Text("Join Isai", style = MaterialTheme.typography.bodySmall.copy(color = SilverMid))
             Spacer(Modifier.height(32.dp))
 
             OutlinedTextField(value = email, onValueChange = { email = it },
@@ -310,7 +299,7 @@ fun ForgotPasswordScreen(
     val uiState by viewModel.uiState.collectAsState()
     var email by remember { mutableStateOf("") }
 
-    Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(BgDeepNavy, BgBlack)))) {
+    Box(modifier = Modifier.fillMaxSize().background(isaiBackdrop())) {
         Column(modifier = Modifier.fillMaxSize().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(60.dp))
             IconButton(onClick = onBack, modifier = Modifier.align(Alignment.Start)) {
@@ -358,7 +347,7 @@ fun PhoneLoginScreen(
         if (!uiState.isLoggedIn) uiState.verificationId?.let { onOtpSent(it) }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(BgDeepNavy, BgBlack)))) {
+    Box(modifier = Modifier.fillMaxSize().background(isaiBackdrop())) {
         Column(modifier = Modifier.fillMaxSize().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(60.dp))
             IconButton(onClick = onBack, modifier = Modifier.align(Alignment.Start)) {
@@ -402,7 +391,7 @@ fun OtpVerifyScreen(
 
     LaunchedEffect(uiState.isLoggedIn) { if (uiState.isLoggedIn) onVerified() }
 
-    Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(BgDeepNavy, BgBlack)))) {
+    Box(modifier = Modifier.fillMaxSize().background(isaiBackdrop())) {
         Column(modifier = Modifier.fillMaxSize().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(60.dp))
             IconButton(onClick = onBack, modifier = Modifier.align(Alignment.Start)) {
@@ -437,7 +426,9 @@ fun OtpVerifyScreen(
 @Composable
 private fun outlinedTextFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedBorderColor = GoldPrimary,
-    unfocusedBorderColor = SilverDark.copy(alpha = 0.3f),
+    unfocusedBorderColor = IsaiGlassEdge,
+    focusedContainerColor = IsaiGlassFill,
+    unfocusedContainerColor = IsaiGlassFill,
     focusedLabelColor = GoldPrimary,
     cursorColor = GoldPrimary,
     focusedTextColor = TextPrimary,

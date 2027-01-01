@@ -23,7 +23,7 @@ sealed class AuthResult {
 
 @Singleton
 class AuthRepository @Inject constructor(@ApplicationContext context: Context) {
-    // Builds without Google Services should still support the existing guest mode.
+    // An unconfigured build is locked at sign-in; it never grants guest access.
     val firebaseAuth: FirebaseAuth? =
         if (FirebaseApp.getApps(context).isEmpty()) null
         else runCatching { FirebaseAuth.getInstance() }.getOrNull()
@@ -39,7 +39,7 @@ class AuthRepository @Inject constructor(@ApplicationContext context: Context) {
     private suspend fun perform(
         action: (FirebaseAuth, CancellableContinuation<AuthResult>) -> Unit
     ): AuthResult {
-        val auth = firebaseAuth ?: return AuthResult.Error("Sign-in is unavailable. Configure Firebase or use guest mode.")
+        val auth = firebaseAuth ?: return AuthResult.Error("Sign-in is unavailable. Configure Firebase for Isai.")
         return suspendCancellableCoroutine { cont ->
             try {
                 action(auth, cont)

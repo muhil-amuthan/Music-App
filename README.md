@@ -1,4 +1,4 @@
-> **Muhil Music Android app:** The custom `com.muhil.music` application is in [`muhilmusic/`](muhilmusic/README.md). Use the module-specific build and test instructions there. The upstream Echo Music project documentation and attribution are preserved below.
+> **Isai Android app:** The custom `com.muhil.music` application is in [`muhilmusic/`](muhilmusic/README.md). Use the module-specific build and test instructions there. The upstream Echo Music project documentation and attribution are preserved below.
 
 <div align="center">
   <img src="assets/banner.png" alt="Echo Music Logo"/>

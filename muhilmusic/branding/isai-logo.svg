@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 1024 1024" role="img" aria-label="Isai music logo">
+ <rect width="1024" height="1024" rx="228" fill="#0C1423"/>
+ <circle cx="512" cy="512" r="336" fill="none" stroke="#293345" stroke-width="13"/>
+ <rect x="270" y="424" width="76" height="176" rx="38" fill="#F0C56D"/>
+ <rect x="392" y="330" width="76" height="364" rx="38" fill="#F7D786"/>
+ <path d="M515 330 768 512 515 694Z" fill="#E7AD4A"/>
+</svg>

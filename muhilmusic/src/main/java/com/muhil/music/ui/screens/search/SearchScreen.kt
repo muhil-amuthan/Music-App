@@ -43,7 +43,7 @@ fun SearchScreen(
         viewModel.search(query)
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(BgBlack)) {
+    Box(modifier = Modifier.fillMaxSize().background(isaiBackdrop())) {
         Column(modifier = Modifier.fillMaxSize()) {
             MuhilTopBar(title = "Search Web Music", onBack = { navController.popBackStack() })
 
@@ -65,7 +65,9 @@ fun SearchScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = GoldPrimary,
-                    unfocusedBorderColor = SilverDark.copy(alpha = 0.35f),
+                    unfocusedBorderColor = IsaiGlassEdge,
+                    focusedContainerColor = IsaiGlassFill,
+                    unfocusedContainerColor = IsaiGlassFill,
                     focusedTextColor = TextPrimary,
                     unfocusedTextColor = TextPrimary,
                     cursorColor = GoldPrimary
@@ -88,7 +90,7 @@ fun SearchScreen(
                         Surface(
                             onClick = { selectedTab = index },
                             shape = RoundedCornerShape(20.dp),
-                            color = if (isSelected) GoldPrimary else BgCard,
+                            color = if (isSelected) GoldPrimary else IsaiGlassFill,
                             border = BorderStroke(1.dp, if (isSelected) GoldLight else GoldPrimary.copy(alpha = 0.3f))
                         ) {
                             Text(
@@ -128,7 +130,7 @@ fun SearchScreen(
                             Surface(
                                 onClick = { query = pill },
                                 shape = RoundedCornerShape(20.dp),
-                                color = BgCard,
+                                color = IsaiGlassFill,
                                 border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.3f))
                             ) {
                                 Row(

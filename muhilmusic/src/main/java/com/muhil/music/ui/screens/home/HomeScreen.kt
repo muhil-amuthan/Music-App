@@ -56,12 +56,12 @@ fun HomeScreen(
         containerColor = BgBlack,
         contentWindowInsets = WindowInsets(0)
     ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+        Box(modifier = Modifier.fillMaxSize().background(isaiBackdrop()).padding(padding)) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 120.dp)
             ) {
-                // 1. Header with greeting and Muhil Logo
+                // 1. Header with greeting and Isai Logo
                 item {
                     HomeHeader(
                         onSettingsClick = { navController.navigate(Screen.Settings.route) }
@@ -369,17 +369,16 @@ fun HomeHeader(onSettingsClick: () -> Unit) {
             modifier = Modifier.fillMaxWidth()
         ) {
             AsyncImage(
-                model = "android.resource://com.muhil.music/drawable/muhil_logo",
-                contentDescription = "Muhil Logo",
+                model = "android.resource://com.muhil.music/drawable/isai_logo",
+                contentDescription = "Isai Logo",
                 modifier = Modifier
                     .size(46.dp)
-                    .clip(CircleShape)
-                    .border(1.dp, GoldPrimary, CircleShape)
+                    .clip(RoundedCornerShape(13.dp))
             )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    "Muhil Music",
+                    "Isai",
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontWeight = FontWeight.ExtraBold,
                         brush = Brush.horizontalGradient(listOf(GoldDark, GoldPrimary, GoldLight))
@@ -421,8 +420,8 @@ fun QuickNavChip(icon: androidx.compose.ui.graphics.vector.ImageVector, label: S
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(50),
-        color = BgCard,
-        border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.35f))
+        color = IsaiGlassFill,
+        border = BorderStroke(1.dp, IsaiGlassEdge)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -491,9 +490,9 @@ fun FloatingSearchBar(onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(32.dp),
-        color = BgElevated,
-        shadowElevation = 14.dp,
-        border = BorderStroke(1.2.dp, GoldPrimary.copy(alpha = 0.6f)),
+        color = IsaiGlassFill,
+        shadowElevation = 4.dp,
+        border = BorderStroke(1.dp, IsaiGlassHighlight),
         modifier = Modifier.padding(horizontal = 20.dp)
     ) {
         Row(

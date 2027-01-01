@@ -3,6 +3,7 @@ package com.muhil.music.ui.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.hilt.navigation.compose.hiltViewModel
 import android.net.Uri
 import androidx.compose.runtime.remember
@@ -56,112 +57,119 @@ sealed class Screen(val route: String) {
 }
 
 @Composable
-fun MuhilNavGraph(
-    navController: NavHostController = rememberNavController()
-) {
-    NavHost(navController = navController, startDestination = Screen.Splash.route) {
-        composable(Screen.Splash.route) {
-            SplashScreen(
-                onNavigateToLogin = { navController.navigate(Screen.Login.route) { popUpTo(Screen.Splash.route) { inclusive = true } } },
-                onNavigateToHome  = { navController.navigate(Screen.Home.route)  { popUpTo(Screen.Splash.route) { inclusive = true } } }
-            )
-        }
-        composable(Screen.Login.route) {
-            LoginScreen(
-                onNavigateToHome     = { navController.navigate(Screen.Home.route) { popUpTo(Screen.Login.route) { inclusive = true } } },
-                onNavigateToRegister = { navController.navigate(Screen.Register.route) },
-                onNavigateToForgot   = { navController.navigate(Screen.ForgotPw.route) },
-                onNavigateToPhone    = { navController.navigate(Screen.PhoneLogin.route) }
-            )
-        }
-        composable(Screen.Register.route) {
-            RegisterScreen(
-                onNavigateToLogin = { navController.popBackStack() },
-                onRegistered = { navController.navigate(Screen.Home.route) { popUpTo(Screen.Login.route) { inclusive = true } } }
-            )
-        }
-        composable(Screen.ForgotPw.route) {
-            ForgotPasswordScreen(onBack = { navController.popBackStack() })
-        }
-        composable(Screen.PhoneLogin.route) {
-            PhoneLoginScreen(
-                onOtpSent = { verificationId ->
-                    navController.navigate(Screen.OtpVerify.route(verificationId))
-                },
-                onBack = { navController.popBackStack() },
-                onVerified = { navController.navigate(Screen.Home.route) { popUpTo(Screen.Login.route) { inclusive = true } } }
-            )
-        }
-        composable(Screen.OtpVerify.route) { backStackEntry ->
-            val verificationId = backStackEntry.arguments?.getString("verificationId") ?: ""
-            OtpVerifyScreen(
-                verificationId = verificationId,
-                onVerified = { navController.navigate(Screen.Home.route) { popUpTo(Screen.Login.route) { inclusive = true } } },
-                onBack = { navController.popBackStack() }
-            )
-        }
-        composable(Screen.Home.route) {
-            HomeScreen(
-                navController = navController
-            )
-        }
-        composable(
-            Screen.Search.pattern,
-            arguments = listOf(navArgument("query") { defaultValue = "" })
-        ) { entry ->
-            SearchScreen(
-                navController = navController,
-                viewModel = sharedMusicViewModel(navController, entry),
-                initialQuery = entry.arguments?.getString("query").orEmpty()
-            )
-        }
-        composable(Screen.LocalSongs.route) { entry ->
-            AllSongsScreen(navController = navController, viewModel = sharedMusicViewModel(navController, entry), localOnly = true)
-        }
-        composable(Screen.LocalCollection.route) { entry ->
-            LocalCollectionScreen(
-                navController = navController,
-                viewModel = sharedMusicViewModel(navController, entry),
-                type = entry.arguments?.getString("type").orEmpty(),
-                id = entry.arguments?.getString("id")?.toLongOrNull()
-            )
-        }
-        composable(Screen.PlaylistDetail.route) { entry ->
-            PlaylistDetailScreen(
-                navController = navController,
-                playlistId = entry.arguments?.getString("playlistId").orEmpty(),
-                musicViewModel = sharedMusicViewModel(navController, entry)
-            )
-        }
-        composable(Screen.AllSongs.route) { entry ->
-            AllSongsScreen(navController = navController, viewModel = sharedMusicViewModel(navController, entry))
-        }
-        composable(Screen.Albums.route) { entry ->
-            AlbumsScreen(navController = navController, viewModel = sharedMusicViewModel(navController, entry))
-        }
-        composable(Screen.Artists.route) { entry ->
-            ArtistsScreen(navController = navController, viewModel = sharedMusicViewModel(navController, entry))
-        }
-        composable(Screen.Playlists.route) {
-            PlaylistsScreen(navController = navController)
-        }
-        composable(Screen.NowPlaying.route) { entry ->
-            NowPlayingScreen(navController = navController, viewModel = sharedMusicViewModel(navController, entry))
-        }
-        composable(Screen.Lyrics.route) { entry ->
-            LyricsScreen(navController = navController, viewModel = sharedMusicViewModel(navController, entry))
-        }
-        composable(Screen.Favorites.route) { entry ->
-            FavoritesScreen(navController = navController, viewModel = sharedMusicViewModel(navController, entry))
-        }
-        composable(Screen.RecentPlay.route) { entry ->
-            RecentlyPlayedScreen(navController = navController, viewModel = sharedMusicViewModel(navController, entry))
-        }
-        composable(Screen.Settings.route) { entry ->
-            SettingsScreen(navController = navController, musicViewModel = sharedMusicViewModel(navController, entry))
-        }
-        composable(Screen.CreatePlaylist.route) {
-            CreatePlaylistScreen(navController = navController)
+fun MuhilNavGraph(authViewModel: AuthViewModel = hiltViewModel()) {
+    val session by authViewModel.uiState.collectAsState()
+    // Authentication owns the graph lifetime, not a navigational callback.
+    // Signing out or losing the Firebase session discards every protected back-stack entry.
+    key(session.isLoggedIn) {
+        val navController = rememberNavController()
+        NavHost(
+            navController = navController,
+            startDestination = if (session.isLoggedIn) Screen.Home.route else Screen.Login.route
+        ) {
+            if (!session.isLoggedIn) {
+                composable(Screen.Login.route) {
+                    LoginScreen(
+                        viewModel = authViewModel,
+                        onNavigateToHome = {},
+                        onNavigateToRegister = { authViewModel.clearError(); navController.navigate(Screen.Register.route) },
+                        onNavigateToForgot = { authViewModel.clearError(); navController.navigate(Screen.ForgotPw.route) },
+                        onNavigateToPhone = { authViewModel.clearError(); navController.navigate(Screen.PhoneLogin.route) }
+                    )
+                }
+                composable(Screen.Register.route) {
+                    RegisterScreen(
+                        viewModel = authViewModel,
+                        onNavigateToLogin = { authViewModel.clearError(); navController.popBackStack() },
+                        onRegistered = {}
+                    )
+                }
+                composable(Screen.ForgotPw.route) {
+                    ForgotPasswordScreen(viewModel = authViewModel, onBack = { authViewModel.clearError(); navController.popBackStack() })
+                }
+                if (authViewModel.phoneAuthAvailable) {
+                    composable(Screen.PhoneLogin.route) {
+                        PhoneLoginScreen(
+                            viewModel = authViewModel,
+                            onOtpSent = { verificationId -> navController.navigate(Screen.OtpVerify.route(verificationId)) },
+                            onBack = { authViewModel.clearError(); navController.popBackStack() },
+                            onVerified = {}
+                        )
+                    }
+                    composable(Screen.OtpVerify.route) { backStackEntry ->
+                        OtpVerifyScreen(
+                            viewModel = authViewModel,
+                            verificationId = backStackEntry.arguments?.getString("verificationId").orEmpty(),
+                            onVerified = {},
+                            onBack = { authViewModel.clearError(); navController.popBackStack() }
+                        )
+                    }
+                }
+            } else {
+                composable(Screen.Home.route) {
+                    HomeScreen(
+                        navController = navController
+                    )
+                }
+                composable(
+                    Screen.Search.pattern,
+                    arguments = listOf(navArgument("query") { defaultValue = "" })
+                ) { entry ->
+                    SearchScreen(
+                        navController = navController,
+                        viewModel = sharedMusicViewModel(navController, entry),
+                        initialQuery = entry.arguments?.getString("query").orEmpty()
+                    )
+                }
+                composable(Screen.LocalSongs.route) { entry ->
+                    AllSongsScreen(navController = navController, viewModel = sharedMusicViewModel(navController, entry), localOnly = true)
+                }
+                composable(Screen.LocalCollection.route) { entry ->
+                    LocalCollectionScreen(
+                        navController = navController,
+                        viewModel = sharedMusicViewModel(navController, entry),
+                        type = entry.arguments?.getString("type").orEmpty(),
+                        id = entry.arguments?.getString("id")?.toLongOrNull()
+                    )
+                }
+                composable(Screen.PlaylistDetail.route) { entry ->
+                    PlaylistDetailScreen(
+                        navController = navController,
+                        playlistId = entry.arguments?.getString("playlistId").orEmpty(),
+                        musicViewModel = sharedMusicViewModel(navController, entry)
+                    )
+                }
+                composable(Screen.AllSongs.route) { entry ->
+                    AllSongsScreen(navController = navController, viewModel = sharedMusicViewModel(navController, entry))
+                }
+                composable(Screen.Albums.route) { entry ->
+                    AlbumsScreen(navController = navController, viewModel = sharedMusicViewModel(navController, entry))
+                }
+                composable(Screen.Artists.route) { entry ->
+                    ArtistsScreen(navController = navController, viewModel = sharedMusicViewModel(navController, entry))
+                }
+                composable(Screen.Playlists.route) {
+                    PlaylistsScreen(navController = navController)
+                }
+                composable(Screen.NowPlaying.route) { entry ->
+                    NowPlayingScreen(navController = navController, viewModel = sharedMusicViewModel(navController, entry))
+                }
+                composable(Screen.Lyrics.route) { entry ->
+                    LyricsScreen(navController = navController, viewModel = sharedMusicViewModel(navController, entry))
+                }
+                composable(Screen.Favorites.route) { entry ->
+                    FavoritesScreen(navController = navController, viewModel = sharedMusicViewModel(navController, entry))
+                }
+                composable(Screen.RecentPlay.route) { entry ->
+                    RecentlyPlayedScreen(navController = navController, viewModel = sharedMusicViewModel(navController, entry))
+                }
+                composable(Screen.Settings.route) { entry ->
+                    SettingsScreen(navController = navController, musicViewModel = sharedMusicViewModel(navController, entry))
+                }
+                composable(Screen.CreatePlaylist.route) {
+                    CreatePlaylistScreen(navController = navController)
+                }
+            }
         }
     }
 }

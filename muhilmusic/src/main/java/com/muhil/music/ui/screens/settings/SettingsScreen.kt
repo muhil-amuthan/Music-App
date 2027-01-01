@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.*
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
+import com.muhil.music.BuildConfig
 import com.muhil.music.ui.components.GoldGradientButton
 import com.muhil.music.ui.components.GoldDivider
 import com.muhil.music.ui.components.MuhilTopBar
@@ -44,7 +45,7 @@ fun SettingsScreen(
                     musicViewModel.stopPlayback()
                     authViewModel.signOut()
                     showSignOutDialog = false
-                    navController.navigate("login") { popUpTo("home") { inclusive = true } }
+                    // Root authentication graph replaces the protected navigation stack.
                 }) {
                     Text("Sign Out", color = ErrorRed, fontWeight = FontWeight.Bold)
                 }
@@ -68,22 +69,22 @@ fun SettingsScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(BgDeepNavy, BgBlack)))
+                    .background(isaiBackdrop())
                     .padding(24.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     AsyncImage(
-                        model = "android.resource://com.muhil.music/drawable/muhil_logo",
+                        model = "android.resource://com.muhil.music/drawable/isai_logo",
                         contentDescription = "Logo",
-                        modifier = Modifier.size(80.dp).clip(CircleShape)
+                        modifier = Modifier.size(80.dp).clip(RoundedCornerShape(20.dp))
                     )
                     Spacer(Modifier.height(12.dp))
-                    Text("Muhil Music", style = MaterialTheme.typography.headlineSmall.copy(
+                    Text("Isai", style = MaterialTheme.typography.headlineSmall.copy(
                         fontWeight = FontWeight.ExtraBold,
                         brush = Brush.horizontalGradient(listOf(GoldDark, GoldPrimary, GoldLight))
                     ))
-                    Text("Version 1.0.0", style = MaterialTheme.typography.bodySmall.copy(color = SilverMid))
+                    Text("Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall.copy(color = SilverMid))
                 }
             }
 
@@ -114,7 +115,7 @@ fun SettingsScreen(
 
             // About
             SettingsSection(title = "About") {
-                SettingsItem(icon = Icons.Filled.Info, label = "App Name", value = "Muhil Music")
+                SettingsItem(icon = Icons.Filled.Info, label = "App Name", value = "Isai")
                 SettingsItem(icon = Icons.Filled.Android, label = "Package", value = "com.muhil.music")
                 SettingsItem(icon = Icons.Filled.Code, label = "Technology", value = "Kotlin + Jetpack Compose")
             }
@@ -125,15 +126,6 @@ fun SettingsScreen(
                 GoldGradientButton(
                     text = "Sign Out",
                     onClick = { showSignOutDialog = true },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
-                )
-            } else {
-                GoldGradientButton(
-                    text = "Sign In",
-                    onClick = {
-                        musicViewModel.stopPlayback()
-                        navController.navigate("login") { popUpTo("home") { inclusive = true } }
-                    },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
                 )
             }
@@ -150,7 +142,7 @@ fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) 
             style = MaterialTheme.typography.labelLarge.copy(color = GoldPrimary, fontWeight = FontWeight.Bold),
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
         )
-        Surface(color = BgCard, modifier = Modifier.fillMaxWidth()) {
+        Surface(color = IsaiGlassFill, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, IsaiGlassEdge), modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
             Column(content = content)
         }
     }
