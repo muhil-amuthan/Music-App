@@ -34,6 +34,12 @@ jobs:
           echo "Accepting Android SDK licenses..."
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
 
+      - name: Configure Muhil Music Firebase
+        env:
+          MUHIL_MUSIC_CONFIG_B64: ${{ secrets.MUHIL_MUSIC_GOOGLE_SERVICES_JSON_B64 }}
+          REQUIRE_FIREBASE_CONFIG: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+        run: python3 scripts/configure_muhil_firebase.py
+
       - name: Ensure Debug Keystore
         run: |
           mkdir -p "$HOME/.android"

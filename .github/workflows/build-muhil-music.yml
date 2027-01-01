@@ -41,18 +41,19 @@ jobs:
       - name: Accept Android SDK Licenses
         run: |
           echo "Accepting Android SDK licenses..."
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
 
       - name: Install Android platform and build tools
-        run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
-
-      - name: Check optional Firebase configuration
         run: |
-          if [ -f "muhilmusic/google-services.json" ]; then
-            echo "google-services.json found - Firebase build enabled."
-          else
-            echo "No Firebase configuration; building guest mode."
-          fi
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$SDKMANAGER"
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --channel=3 "platforms;android-37.0" "build-tools;36.0.0"
+
+      - name: Configure Muhil Music Firebase
+        env:
+          MUHIL_MUSIC_CONFIG_B64: ${{ secrets.MUHIL_MUSIC_GOOGLE_SERVICES_JSON_B64 }}
+          REQUIRE_FIREBASE_CONFIG: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+        run: python3 scripts/configure_muhil_firebase.py
 
       - name: Ensure Debug Keystore
         run: |
