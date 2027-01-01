@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.google.firebase.auth.PhoneAuthCredential
 import com.google.firebase.auth.PhoneAuthOptions
 import com.google.firebase.auth.PhoneAuthProvider
+import com.muhil.music.BuildConfig
 import com.muhil.music.data.repository.AuthRepository
 import com.muhil.music.data.repository.AuthResult
 import com.muhil.music.domain.model.LibraryPolicy
@@ -34,6 +35,8 @@ class AuthViewModel @Inject constructor(
 
     val isLoggedIn: Boolean get() = authRepo.currentUser != null
     val currentUser get() = authRepo.currentUser
+    val authAvailable: Boolean get() = authRepo.firebaseAuth != null
+    val phoneAuthAvailable: Boolean get() = authAvailable && BuildConfig.PHONE_AUTH_ENABLED
 
     init {
         viewModelScope.launch {
@@ -76,6 +79,10 @@ class AuthViewModel @Inject constructor(
     }
 
     fun sendOtp(phoneNumber: String, activity: Activity) {
+        if (!phoneAuthAvailable) {
+            _uiState.update { it.copy(isLoading = false, error = "Phone sign-in is disabled. Use email or guest mode.") }
+            return
+        }
         _uiState.update { it.copy(isLoading = true, error = null) }
         val callbacks = object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
             override fun onVerificationCompleted(credential: PhoneAuthCredential) {
@@ -116,6 +123,10 @@ class AuthViewModel @Inject constructor(
     }
 
     fun verifyOtp(verificationId: String, code: String) {
+        if (!phoneAuthAvailable) {
+            _uiState.update { it.copy(isLoading = false, error = "Phone sign-in is disabled. Use email or guest mode.") }
+            return
+        }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             if (!LibraryPolicy.validOtp(verificationId, code)) {

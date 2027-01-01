@@ -14,7 +14,9 @@ bash gradlew :muhilmusic:assembleDebug :muhilmusic:testDebugUnitTest --configure
 
 The debug APK is written to `muhilmusic/build/outputs/apk/debug/`. A debug APK cannot update a copy signed with a different key. Preserve local app data before changing installations.
 
-Firebase configuration is optional for guest mode. For email or phone authentication, configure the package in your own Firebase project, enable the relevant authentication provider, and register the actual signing certificate SHA fingerprints. A build alone does not establish that Firebase authentication works.
+Firebase configuration is optional for guest mode. For local email authentication builds, download your own `google-services.json` from Firebase for package `com.muhil.music`, enable Email/Password, and place the file at `muhilmusic/google-services.json` (ignored by Git). The owner CI workflows use the repository Actions secret `MUHIL_MUSIC_GOOGLE_SERVICES_JSON_B64` and validate its project and app registration before building; fork builds without the secret are guest-only. Do not commit a service-account key or the owner config.
+
+Email registration, sign-in and password reset are supported on the Spark plan. SMS phone authentication requires billing and is disabled by default; enable it only for an intentionally configured billing-enabled project, with the appropriate signing certificate fingerprints, by passing `-PenablePhoneAuth=true`. A build alone does not establish that on-device authentication works.
 
 ## Playback and library
 

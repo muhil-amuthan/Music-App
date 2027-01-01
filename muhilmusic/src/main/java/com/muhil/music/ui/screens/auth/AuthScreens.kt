@@ -30,10 +30,9 @@ fun SplashScreen(
     onNavigateToLogin: () -> Unit,
     onNavigateToHome: () -> Unit
 ) {
-    val isLoggedIn = viewModel.isLoggedIn
     LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(2000)
-        if (isLoggedIn) onNavigateToHome() else onNavigateToLogin()
+        if (viewModel.isLoggedIn) onNavigateToHome() else onNavigateToLogin()
     }
     Box(
         modifier = Modifier
@@ -122,6 +121,11 @@ fun LoginScreen(
             )
             Spacer(Modifier.height(40.dp))
 
+            if (!viewModel.authAvailable) {
+                Text("Sign-in is unavailable in this build. Explore as Guest below.", color = SilverLight, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(12.dp))
+            }
+
             // Email Field
             OutlinedTextField(
                 value = email,
@@ -156,7 +160,7 @@ fun LoginScreen(
                 shape = RoundedCornerShape(12.dp)
             )
 
-            TextButton(onClick = onNavigateToForgot, modifier = Modifier.align(Alignment.End)) {
+            TextButton(onClick = onNavigateToForgot, enabled = viewModel.authAvailable, modifier = Modifier.align(Alignment.End)) {
                 Text("Forgot Password?", color = GoldPrimary, style = MaterialTheme.typography.labelMedium)
             }
 
@@ -169,23 +173,25 @@ fun LoginScreen(
                 text = if (uiState.isLoading) "Signing In..." else "Sign In",
                 onClick = { viewModel.signIn(email, password) },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !uiState.isLoading && email.isNotBlank() && password.isNotBlank()
+                enabled = viewModel.authAvailable && !uiState.isLoading && email.isNotBlank() && password.isNotBlank()
             )
 
             Spacer(Modifier.height(20.dp))
             Text("Or continue with", color = SilverDark, style = MaterialTheme.typography.labelMedium)
             Spacer(Modifier.height(12.dp))
 
-            OutlinedButton(
-                onClick = onNavigateToPhone,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.5f)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary)
-            ) {
-                Icon(Icons.Filled.Phone, contentDescription = null, tint = GoldPrimary, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Continue with Phone")
+            if (viewModel.phoneAuthAvailable) {
+                OutlinedButton(
+                    onClick = onNavigateToPhone,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.5f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary)
+                ) {
+                    Icon(Icons.Filled.Phone, contentDescription = null, tint = GoldPrimary, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Continue with Phone")
+                }
             }
 
             Spacer(Modifier.height(10.dp))
@@ -206,7 +212,7 @@ fun LoginScreen(
                     "Create Account",
                     color = GoldPrimary,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable(onClick = onNavigateToRegister)
+                    modifier = Modifier.clickable(enabled = viewModel.authAvailable, onClick = onNavigateToRegister)
                 )
             }
             Spacer(Modifier.height(40.dp))
@@ -267,6 +273,7 @@ fun RegisterScreen(
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(value = confirmPw, onValueChange = { confirmPw = it },
                 label = { Text("Confirm Password", color = SilverDark) },
+                supportingText = { Text("Use at least 6 characters.") },
                 leadingIcon = { Icon(Icons.Filled.Lock, null, tint = GoldPrimary) },
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth(),
@@ -283,7 +290,7 @@ fun RegisterScreen(
                     if (password == confirmPw) viewModel.register(email, password)
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !uiState.isLoading && email.isNotBlank() && password.isNotBlank() && password == confirmPw
+                enabled = viewModel.authAvailable && !uiState.isLoading && email.isNotBlank() && password.length >= 6 && password == confirmPw
             )
             Spacer(Modifier.height(20.dp))
             Row {
@@ -329,7 +336,7 @@ fun ForgotPasswordScreen(
                 text = if (uiState.isLoading) "Sending..." else "Send Reset Link",
                 onClick = { viewModel.resetPassword(email) },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = email.isNotBlank() && !uiState.isLoading
+                enabled = viewModel.authAvailable && email.isNotBlank() && !uiState.isLoading
             )
         }
     }
