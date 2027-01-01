@@ -22,8 +22,8 @@ android {
         applicationId = "com.muhil.music"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.1.0"
         buildConfigField("boolean", "PHONE_AUTH_ENABLED", providers.gradleProperty("enablePhoneAuth").orElse("false").get().toBoolean().toString())
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

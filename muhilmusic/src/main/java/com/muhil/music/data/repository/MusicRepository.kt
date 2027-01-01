@@ -4,7 +4,6 @@ import com.muhil.music.data.local.dao.*
 import com.muhil.music.data.local.entity.*
 import com.muhil.music.data.mediastore.MediaStoreDataSource
 import com.muhil.music.data.remote.OnlineLyricsDataSource
-import com.muhil.music.data.remote.OnlineMusicDataSource
 import com.muhil.music.domain.model.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -14,32 +13,15 @@ import javax.inject.Singleton
 
 @Singleton
 class MusicRepository @Inject constructor(
-    private val onlineMusic: OnlineMusicDataSource,
     private val onlineLyrics: OnlineLyricsDataSource,
     private val mediaStore: MediaStoreDataSource,
+    private val authRepository: AuthRepository,
+    private val profileStore: IsaiProfileStore,
     private val favoriteDao: FavoriteDao,
     private val recentlyPlayedDao: RecentlyPlayedDao,
     private val playlistDao: PlaylistDao,
     private val lyricsDao: LyricsDao
 ) {
-
-    // ==========================================
-    // Online Music (Primary Source)
-    // ==========================================
-
-    suspend fun getFeaturedSongs(): List<Song> = onlineMusic.getFeaturedSongs()
-
-    suspend fun getGenreSongs(genre: String): List<Song> = onlineMusic.getGenreSongs(genre)
-
-    suspend fun searchOnlineSongs(query: String): List<Song> = onlineMusic.searchSongs(query)
-
-    suspend fun searchOnlineArtists(query: String): List<Artist> = onlineMusic.searchArtists(query)
-
-    suspend fun searchOnlineAlbums(query: String): List<Album> = onlineMusic.searchAlbums(query)
-
-    suspend fun getTopArtists(): List<Artist> = onlineMusic.getTopArtists()
-
-    suspend fun getTrendingAlbums(): List<Album> = onlineMusic.getTrendingAlbums()
 
     // ==========================================
     // Local Music (Secondary Device Source)
@@ -58,14 +40,15 @@ class MusicRepository @Inject constructor(
     // ==========================================
 
     fun getFavoriteSongIds(): Flow<List<Long>> =
-        favoriteDao.getAllFavorites().map { list -> list.map { it.songId } }
+        favoriteDao.getAllFavorites().map { list -> list.filter { !it.isOnline }.map { it.songId } }
 
     fun getFavoriteSongs(): Flow<List<Song>> =
-        favoriteDao.getAllFavorites().map { list -> list.map { it.toSong() } }
+        favoriteDao.getAllFavorites().map { list -> list.map { it.toSong() }.filter(IsaiPreferences::fullLocal) }
 
     fun isFavorite(songId: Long): Flow<Boolean> = favoriteDao.isFavorite(songId)
 
     suspend fun addFavorite(song: Song) {
+        if (!IsaiPreferences.fullLocal(song)) return
         favoriteDao.addFavorite(
             FavoriteEntity(
                 songId      = song.id,
@@ -87,9 +70,10 @@ class MusicRepository @Inject constructor(
     // ==========================================
 
     fun getRecentlyPlayed(): Flow<List<RecentlyPlayedEntity>> =
-        recentlyPlayedDao.getRecentlyPlayed()
+        recentlyPlayedDao.getRecentlyPlayed().map { list -> list.filter { IsaiPreferences.fullLocal(it.toSong()) } }
 
     suspend fun addToRecentlyPlayed(song: Song) {
+        if (!IsaiPreferences.fullLocal(song)) return
         recentlyPlayedDao.insert(
             RecentlyPlayedEntity(
                 songId      = song.id,
@@ -122,9 +106,10 @@ class MusicRepository @Inject constructor(
     }
 
     fun getPlaylistSongs(playlistId: String): Flow<List<PlaylistSongEntity>> =
-        playlistDao.getPlaylistSongs(playlistId)
+        playlistDao.getPlaylistSongs(playlistId).map { rows -> rows.filter { IsaiPreferences.fullLocal(it.toSong()) } }
 
     suspend fun addSongToPlaylist(playlistId: String, song: Song) {
+        if (!IsaiPreferences.fullLocal(song)) return
         playlistDao.appendSongToPlaylist(
             PlaylistSongEntity(
                 playlistId  = playlistId,
@@ -159,7 +144,10 @@ class MusicRepository @Inject constructor(
             }
         }
 
-        // 2. Fetch from online lyrics provider (LRCLIB)
+        // Data saver never requests network lyrics; cached lyrics still display.
+        val dataSaver = authRepository.currentUser?.uid?.let(profileStore::current)?.dataSaver ?: true
+        if (dataSaver) return LyricsState.Unavailable
+        // 2. Fetch only from the configured lyrics provider when the user opts in.
         val onlineState = onlineLyrics.fetchLyrics(song.title, song.artist, song.duration)
         if (onlineState is LyricsState.Synced) {
             val raw = onlineState.lines.joinToString("\n") { "[${formatLrcTime(it.timestampMs)}]${it.text}" }

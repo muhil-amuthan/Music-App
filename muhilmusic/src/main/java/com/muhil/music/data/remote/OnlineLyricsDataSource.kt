@@ -18,7 +18,7 @@ import javax.inject.Singleton
 @Singleton
 class OnlineLyricsDataSource @Inject constructor() {
 
-    private val userAgent = "MuhilMusic/1.0 (Android)"
+    private val userAgent = "Isai/1.1 (Android)"
     private val connectTimeoutMs = 10000
     private val readTimeoutMs = 12000
 

@@ -16,7 +16,7 @@ def main():
             print("Firebase configuration missing for the owner build.", file=sys.stderr)
             return 1
         target.unlink(missing_ok=True)
-        print("No owner configuration available; building guest-only mode.")
+        print("No owner configuration available; building a login-locked app.")
         return 0
     try:
         raw = base64.b64decode(encoded, validate=True)

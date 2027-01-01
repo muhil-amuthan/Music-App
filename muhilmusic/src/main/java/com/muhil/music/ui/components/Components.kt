@@ -155,9 +155,9 @@ fun FeaturedSongCard(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
-        color = BgCard,
-        shadowElevation = 8.dp,
-        border = BorderStroke(1.dp, if (isPlaying) GoldPrimary else GoldPrimary.copy(alpha = 0.2f)),
+        color = IsaiGlassFill,
+        shadowElevation = 3.dp,
+        border = BorderStroke(1.dp, if (isPlaying) GoldPrimary else IsaiGlassEdge),
         modifier = modifier.width(148.dp)
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
@@ -272,9 +272,9 @@ fun AlbumSquareCard(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(14.dp),
-        color = BgCard,
-        shadowElevation = 6.dp,
-        border = BorderStroke(0.8.dp, SilverDark.copy(alpha = 0.25f)),
+        color = IsaiGlassFill,
+        shadowElevation = 3.dp,
+        border = BorderStroke(1.dp, IsaiGlassEdge),
         modifier = modifier.width(135.dp)
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
@@ -339,7 +339,7 @@ fun MuhilTopBar(
         },
         actions = actions,
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = BgDeepNavy,
+            containerColor = IsaiGlassFill,
             scrolledContainerColor = BgSurface
         )
     )
@@ -367,14 +367,14 @@ fun MiniNowPlayingBar(
             .padding(horizontal = 14.dp, vertical = 6.dp)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(18.dp),
-        color = BgCard,
-        shadowElevation = 10.dp,
+        color = IsaiGlassFill,
+        shadowElevation = 4.dp,
         border = BorderStroke(
             width = 1.dp,
             brush = Brush.horizontalGradient(listOf(
-                GoldPrimary.copy(alpha = glowAlpha),
-                GoldPrimary.copy(alpha = 0.15f),
-                GoldPrimary.copy(alpha = glowAlpha)
+                if (isPlaying) GoldPrimary.copy(alpha = glowAlpha) else IsaiGlassEdge,
+                IsaiGlassEdge,
+                if (isPlaying) GoldPrimary.copy(alpha = glowAlpha) else IsaiGlassEdge
             ))
         )
     ) {

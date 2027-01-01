@@ -30,7 +30,7 @@ class AuthViewModel @Inject constructor(
     private val authRepo: AuthRepository
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(AuthUiState())
+    private val _uiState = MutableStateFlow(AuthUiState(isLoggedIn = authRepo.currentUser != null))
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
     val isLoggedIn: Boolean get() = authRepo.currentUser != null
@@ -80,7 +80,7 @@ class AuthViewModel @Inject constructor(
 
     fun sendOtp(phoneNumber: String, activity: Activity) {
         if (!phoneAuthAvailable) {
-            _uiState.update { it.copy(isLoading = false, error = "Phone sign-in is disabled. Use email or guest mode.") }
+            _uiState.update { it.copy(isLoading = false, error = "Phone sign-in is disabled. Use email and password.") }
             return
         }
         _uiState.update { it.copy(isLoading = true, error = null) }
@@ -106,7 +106,7 @@ class AuthViewModel @Inject constructor(
             return
         }
         val auth = authRepo.firebaseAuth ?: run {
-            _uiState.update { it.copy(isLoading = false, error = "Phone sign-in is unavailable; you can use guest mode.") }
+            _uiState.update { it.copy(isLoading = false, error = "Phone sign-in is unavailable. Use email and password.") }
             return
         }
         val options = PhoneAuthOptions.newBuilder(auth)
@@ -124,7 +124,7 @@ class AuthViewModel @Inject constructor(
 
     fun verifyOtp(verificationId: String, code: String) {
         if (!phoneAuthAvailable) {
-            _uiState.update { it.copy(isLoading = false, error = "Phone sign-in is disabled. Use email or guest mode.") }
+            _uiState.update { it.copy(isLoading = false, error = "Phone sign-in is disabled. Use email and password.") }
             return
         }
         viewModelScope.launch {
@@ -144,7 +144,7 @@ class AuthViewModel @Inject constructor(
 
     fun signOut() {
         authRepo.signOut()
-        _uiState.update { it.copy(isLoggedIn = false) }
+        _uiState.value = AuthUiState()
     }
 
     fun clearError() { _uiState.update { it.copy(error = null, successMessage = null) } }

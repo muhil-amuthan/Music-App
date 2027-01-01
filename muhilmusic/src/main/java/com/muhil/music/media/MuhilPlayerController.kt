@@ -8,6 +8,8 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.core.content.ContextCompat
 import com.muhil.music.domain.model.LibraryPolicy
+import com.muhil.music.domain.model.IsaiPreferences
+import com.muhil.music.data.repository.AuthRepository
 import com.muhil.music.domain.model.PlaybackState
 import com.muhil.music.domain.model.RepeatMode
 import com.muhil.music.domain.model.Song
@@ -19,13 +21,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class MuhilPlayerController @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val authRepository: AuthRepository
 ) {
     private val _playbackState = MutableStateFlow(PlaybackState())
     val playbackState: StateFlow<PlaybackState> = _playbackState.asStateFlow()
@@ -33,6 +37,7 @@ class MuhilPlayerController @Inject constructor(
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var controller: MediaController? = null
     private var connecting = false
+    private var connectionGeneration = 0
     private var pendingPlay: Pair<List<Song>, Int>? = null
 
     private val playerListener = object : Player.Listener {
@@ -62,7 +67,20 @@ class MuhilPlayerController @Inject constructor(
     }
 
     init {
-        connectToService()
+        scope.launch {
+            authRepository.authState.collect { user ->
+                if (user == null) {
+                    connectionGeneration++
+                    connecting = false
+                    stopPlayback()
+                    controller?.removeListener(playerListener)
+                    controller?.release()
+                    controller = null
+                } else {
+                    connectToService()
+                }
+            }
+        }
         // Poll position every second
         scope.launch {
             while (true) {
@@ -73,8 +91,9 @@ class MuhilPlayerController @Inject constructor(
     }
 
     private fun connectToService() {
-        if (connecting || controller != null) return
+        if (authRepository.currentUser == null || connecting || controller != null) return
         connecting = true
+        val generation = ++connectionGeneration
         val sessionToken = SessionToken(
             context,
             ComponentName(context, MuhilMusicService::class.java)
@@ -89,9 +108,14 @@ class MuhilPlayerController @Inject constructor(
             })
             .buildAsync()
         future.addListener({
-            connecting = false
+            if (generation == connectionGeneration) connecting = false
             try {
-                controller = future.get()
+                val connected = future.get()
+                if (generation != connectionGeneration || authRepository.currentUser == null) {
+                    connected.release()
+                    return@addListener
+                }
+                controller = connected
                 controller?.addListener(playerListener)
                 pendingPlay?.let { (songs, index) ->
                     pendingPlay = null
@@ -99,6 +123,7 @@ class MuhilPlayerController @Inject constructor(
                 }
                 syncState()
             } catch (e: Exception) {
+                if (generation != connectionGeneration || authRepository.currentUser == null) return@addListener
                 timber.log.Timber.e(e, "Unable to connect to music service")
                 pendingPlay = null
                 _playbackState.value = _playbackState.value.copy(error = "Unable to start playback. Try again.")
@@ -108,6 +133,10 @@ class MuhilPlayerController @Inject constructor(
 
     private fun syncState() {
         val c = controller ?: return
+        if (authRepository.currentUser == null) {
+            _playbackState.value = PlaybackState()
+            return
+        }
         val current = _playbackState.value
         val duration = c.duration.coerceAtLeast(0L)
         val position = c.currentPosition.coerceAtLeast(0L)
@@ -127,7 +156,7 @@ class MuhilPlayerController @Inject constructor(
     }
 
     fun playSongs(songs: List<Song>, startIndex: Int = 0) {
-        if (!LibraryPolicy.canPlay(songs, startIndex)) return
+        if (authRepository.currentUser == null || !LibraryPolicy.canPlay(songs, startIndex) || songs.any { !IsaiPreferences.fullLocal(it) }) return
         val c = controller ?: run {
             pendingPlay = songs.toList() to startIndex
             connectToService()

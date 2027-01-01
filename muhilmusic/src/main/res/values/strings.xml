@@ -1,8 +1,8 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Muhil Music</string>
+    <string name="app_name">Isai</string>
     <string name="permission_audio_title">Music Permission Required</string>
-    <string name="permission_audio_desc">Muhil Music needs access to your audio files to play music.</string>
+    <string name="permission_audio_desc">Isai needs access to your audio files to play music.</string>
     <string name="permission_audio_btn">Grant Permission</string>
     <string name="no_music_found">No music found on this device</string>
     <string name="add_music_hint">Add MP3 files to your device to start listening</string>

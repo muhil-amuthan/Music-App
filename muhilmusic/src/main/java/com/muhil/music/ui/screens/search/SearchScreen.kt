@@ -35,23 +35,26 @@ fun SearchScreen(
     var selectedTab by remember { mutableStateOf(0) }
     val tabs = remember { listOf("All", "Songs", "Artists", "Albums") }
 
-    val trendingPills = remember {
-        listOf("Taylor Swift", "Coldplay", "The Weeknd", "A.R. Rahman", "Billie Eilish", "Anirudh", "Ed Sheeran", "Dua Lipa")
+    val trendingPills = remember(uiState.localArtists) {
+        uiState.localArtists.sortedByDescending { it.songCount }.map { it.name }.take(8)
     }
 
     LaunchedEffect(query) {
         viewModel.search(query)
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(BgBlack)) {
+    Box(modifier = Modifier.fillMaxSize().background(isaiBackdrop())) {
         Column(modifier = Modifier.fillMaxSize()) {
-            MuhilTopBar(title = "Search Web Music", onBack = { navController.popBackStack() })
+            MuhilTopBar(title = "Search Isai", onBack = { navController.popBackStack() })
 
+            if (!uiState.hasPermission) {
+                TextButton(onClick = { navController.navigate(Screen.LocalSongs.route) }, modifier = Modifier.padding(horizontal = 16.dp)) { Text("Grant audio access to index your library", color = GoldPrimary) }
+            }
             // Search input field
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Search songs, artists, albums online...", color = TextTertiary) },
+                placeholder = { Text("Search your songs, artists, albums...", color = TextTertiary) },
                 leadingIcon = { Icon(Icons.Rounded.Search, null, tint = GoldPrimary) },
                 trailingIcon = {
                     if (query.isNotEmpty()) {
@@ -65,7 +68,9 @@ fun SearchScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = GoldPrimary,
-                    unfocusedBorderColor = SilverDark.copy(alpha = 0.35f),
+                    unfocusedBorderColor = IsaiGlassEdge,
+                    focusedContainerColor = IsaiGlassFill,
+                    unfocusedContainerColor = IsaiGlassFill,
                     focusedTextColor = TextPrimary,
                     unfocusedTextColor = TextPrimary,
                     cursorColor = GoldPrimary
@@ -88,7 +93,7 @@ fun SearchScreen(
                         Surface(
                             onClick = { selectedTab = index },
                             shape = RoundedCornerShape(20.dp),
-                            color = if (isSelected) GoldPrimary else BgCard,
+                            color = if (isSelected) GoldPrimary else IsaiGlassFill,
                             border = BorderStroke(1.dp, if (isSelected) GoldLight else GoldPrimary.copy(alpha = 0.3f))
                         ) {
                             Text(
@@ -105,14 +110,14 @@ fun SearchScreen(
             }
 
             if (query.isBlank()) {
-                // Discover Trending Searches
+                // Discover Artists in your library
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(24.dp)
                 ) {
                     Text(
-                        "Trending Searches",
+                        "Artists in your library",
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
@@ -128,7 +133,7 @@ fun SearchScreen(
                             Surface(
                                 onClick = { query = pill },
                                 shape = RoundedCornerShape(20.dp),
-                                color = BgCard,
+                                color = IsaiGlassFill,
                                 border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.3f))
                             ) {
                                 Row(
@@ -158,7 +163,7 @@ fun SearchScreen(
                             )
                             Spacer(Modifier.height(12.dp))
                             Text(
-                                "Search millions of tracks available on the web",
+                                "Search full audio files stored on your device",
                                 style = MaterialTheme.typography.bodyMedium.copy(color = TextTertiary)
                             )
                         }
@@ -170,7 +175,7 @@ fun SearchScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         CircularProgressIndicator(color = GoldPrimary)
                         Spacer(Modifier.height(14.dp))
-                        Text("Searching web tracks...", style = MaterialTheme.typography.bodyMedium.copy(color = SilverMid))
+                        Text("Searching your library...", style = MaterialTheme.typography.bodyMedium.copy(color = SilverMid))
                     }
                 }
             } else {

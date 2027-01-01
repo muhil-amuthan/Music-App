@@ -27,6 +27,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import com.muhil.music.domain.model.Song
+import com.muhil.music.domain.model.IsaiProfile
+import com.muhil.music.domain.model.IsaiPreferences
 import com.muhil.music.ui.components.*
 import com.muhil.music.ui.navigation.Screen
 import com.muhil.music.ui.theme.*
@@ -36,7 +38,7 @@ import java.util.Calendar
 @Composable
 fun HomeScreen(
     viewModel: MusicViewModel = hiltViewModel(),
-    navController: NavController
+    navController: NavController, profile: IsaiProfile? = null
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val playbackState by viewModel.playbackState.collectAsState()
@@ -48,24 +50,48 @@ fun HomeScreen(
             viewModel.loadLocalLibrary(true)
         }
     }
-    val genres = remember {
-        listOf("All", "Pop", "Rock", "Hip-Hop", "R&B", "Electronic", "Tamil", "Bollywood", "Classical", "Indie")
+    val preferredArtists = profile?.favoriteArtists.orEmpty()
+    val personalizedSongs = remember(uiState.localSongs, profile) {
+        IsaiPreferences.rank(uiState.localSongs, profile ?: IsaiProfile()).take(30)
+    }
+    val genres = remember(uiState.localSongs, preferredArtists) {
+        (listOf("All") + preferredArtists + uiState.localSongs.mapNotNull { it.genre }).distinct().take(12)
     }
 
     Scaffold(
         containerColor = BgBlack,
         contentWindowInsets = WindowInsets(0)
     ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+        Box(modifier = Modifier.fillMaxSize().background(isaiBackdrop()).padding(padding)) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 120.dp)
             ) {
-                // 1. Header with greeting and Muhil Logo
+                // 1. Header with greeting and Isai Logo
                 item {
                     HomeHeader(
-                        onSettingsClick = { navController.navigate(Screen.Settings.route) }
+                        onSettingsClick = { navController.navigate(Screen.Settings.route) },
+                        firstName = profile?.firstName.orEmpty()
                     )
+                }
+
+                if (!uiState.hasPermission) {
+                    item {
+                        TextButton(onClick = { navController.navigate(Screen.LocalSongs.route) }, modifier = Modifier.padding(horizontal = 16.dp)) {
+                            Text("Grant audio access to discover your full songs", color = GoldPrimary)
+                        }
+                    }
+                }
+
+                if (profile != null) {
+                    item {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).isaiGlassPanel().padding(12.dp)) {
+                            Text("Your music preferences", fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                            Text(profile.languages.joinToString(" • "), color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                            if (profile.dataSaver) Text("Offline audio • Data saver on", color = GoldLight, style = MaterialTheme.typography.labelSmall)
+                            Text("Full audio from this device. Online catalog awaits authorized access.", color = TextTertiary, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
                 }
 
                 // 2. Current-song mini controller near top of screen (as requested)
@@ -95,7 +121,7 @@ fun HomeScreen(
                 // 4. Genre Filter Discovery Chips
                 item {
                     Text(
-                        text = "Explore Genres",
+                        text = "Explore your library",
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
@@ -154,12 +180,12 @@ fun HomeScreen(
 
                 // 6. Featured Web Songs (Primary Online Discovery)
                 item {
-                    SectionHeader("Featured Web Tracks") {
+                    SectionHeader(if (preferredArtists.any { n -> uiState.localSongs.any { it.artist.contains(n, true) } }) "For you" else "Recently added") {
                         navController.navigate(Screen.Search.route)
                     }
                 }
 
-                if (uiState.isLoading && uiState.featuredSongs.isEmpty()) {
+                if (uiState.isLocalLoading && personalizedSongs.isEmpty()) {
                     item {
                         Box(
                             modifier = Modifier
@@ -170,22 +196,22 @@ fun HomeScreen(
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 CircularProgressIndicator(color = GoldPrimary, modifier = Modifier.size(36.dp))
                                 Spacer(Modifier.height(10.dp))
-                                Text("Discovering web music...", style = MaterialTheme.typography.bodySmall.copy(color = SilverMid))
+                                Text("Reading your audio library...", style = MaterialTheme.typography.bodySmall.copy(color = SilverMid))
                             }
                         }
                     }
-                } else if (uiState.featuredSongs.isNotEmpty()) {
+                } else if (personalizedSongs.isNotEmpty()) {
                     item {
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            items(uiState.featuredSongs) { song ->
+                            items(personalizedSongs) { song ->
                                 FeaturedSongCard(
                                     song = song,
                                     isPlaying = playbackState.currentSong?.id == song.id && playbackState.isPlaying,
                                     onClick = {
-                                        viewModel.playSongs(uiState.featuredSongs, uiState.featuredSongs.indexOf(song))
+                                        viewModel.playSongs(personalizedSongs, personalizedSongs.indexOf(song))
                                         navController.navigate(Screen.NowPlaying.route)
                                     }
                                 )
@@ -197,7 +223,7 @@ fun HomeScreen(
                 // 7. Popular Artists
                 if (uiState.topArtists.isNotEmpty()) {
                     item {
-                        SectionHeader("Popular Artists") { navController.navigate(Screen.Artists.route) }
+                        SectionHeader("Artists in your library") { navController.navigate(Screen.Artists.route) }
                     }
                     item {
                         LazyRow(
@@ -219,7 +245,7 @@ fun HomeScreen(
                 // 8. Trending Albums
                 if (uiState.trendingAlbums.isNotEmpty()) {
                     item {
-                        SectionHeader("Trending Albums") { navController.navigate(Screen.Albums.route) }
+                        SectionHeader("Albums in your library") { navController.navigate(Screen.Albums.route) }
                     }
                     item {
                         LazyRow(
@@ -349,7 +375,7 @@ fun HomeScreen(
 }
 
 @Composable
-fun HomeHeader(onSettingsClick: () -> Unit) {
+fun HomeHeader(onSettingsClick: () -> Unit, firstName: String = "") {
     val greeting = remember {
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         when {
@@ -369,23 +395,22 @@ fun HomeHeader(onSettingsClick: () -> Unit) {
             modifier = Modifier.fillMaxWidth()
         ) {
             AsyncImage(
-                model = "android.resource://com.muhil.music/drawable/muhil_logo",
-                contentDescription = "Muhil Logo",
+                model = "android.resource://com.muhil.music/drawable/isai_logo",
+                contentDescription = "Isai Logo",
                 modifier = Modifier
                     .size(46.dp)
-                    .clip(CircleShape)
-                    .border(1.dp, GoldPrimary, CircleShape)
+                    .clip(RoundedCornerShape(13.dp))
             )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    "Muhil Music",
+                    "Isai",
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontWeight = FontWeight.ExtraBold,
                         brush = Brush.horizontalGradient(listOf(GoldDark, GoldPrimary, GoldLight))
                     )
                 )
-                Text(greeting, style = MaterialTheme.typography.bodySmall.copy(color = SilverMid))
+                Text(if (firstName.isBlank()) greeting else "$greeting, $firstName", style = MaterialTheme.typography.bodySmall.copy(color = SilverMid))
             }
             IconButton(onClick = onSettingsClick) {
                 Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = SilverLight)
@@ -421,8 +446,8 @@ fun QuickNavChip(icon: androidx.compose.ui.graphics.vector.ImageVector, label: S
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(50),
-        color = BgCard,
-        border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.35f))
+        color = IsaiGlassFill,
+        border = BorderStroke(1.dp, IsaiGlassEdge)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -491,9 +516,9 @@ fun FloatingSearchBar(onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(32.dp),
-        color = BgElevated,
-        shadowElevation = 14.dp,
-        border = BorderStroke(1.2.dp, GoldPrimary.copy(alpha = 0.6f)),
+        color = IsaiGlassFill,
+        shadowElevation = 4.dp,
+        border = BorderStroke(1.dp, IsaiGlassHighlight),
         modifier = Modifier.padding(horizontal = 20.dp)
     ) {
         Row(
@@ -503,7 +528,7 @@ fun FloatingSearchBar(onClick: () -> Unit) {
             Icon(Icons.Rounded.Search, contentDescription = null, tint = GoldPrimary, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(12.dp))
             Text(
-                "Search web songs, artists, albums...",
+                "Search your songs, artists, albums...",
                 style = MaterialTheme.typography.bodyMedium.copy(color = TextTertiary)
             )
         }
