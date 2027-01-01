@@ -35,6 +35,32 @@ fun NowPlayingScreen(
     val playback by viewModel.playbackState.collectAsState()
     val song = playback.currentSong
     var showQueue by remember { mutableStateOf(false) }
+    var showEqualizer by remember { mutableStateOf(false) }
+    val equalizer by viewModel.equalizer.state.collectAsState()
+    if (showEqualizer) {
+        AlertDialog(
+            onDismissRequest = { showEqualizer = false },
+            title = { Text("Equalizer") },
+            text = {
+                if (!equalizer.available) Text(equalizer.message)
+                else Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Enable equalizer", modifier = Modifier.weight(1f))
+                        Switch(checked = equalizer.enabled, onCheckedChange = viewModel.equalizer::setEnabled)
+                    }
+                    equalizer.bands.forEachIndexed { index, band ->
+                        Text("${band.hz} Hz • ${band.millibels / 100f} dB")
+                        Slider(value = band.millibels.toFloat().coerceIn(equalizer.minimum.toFloat(), equalizer.maximum.toFloat()),
+                            onValueChange = { viewModel.equalizer.setBand(index, it.toInt()) },
+                            valueRange = equalizer.minimum.toFloat()..equalizer.maximum.toFloat(),
+                            enabled = equalizer.enabled && equalizer.minimum < equalizer.maximum)
+                    }
+                    TextButton(onClick = viewModel.equalizer::reset) { Text("Reset to flat") }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showEqualizer = false }) { Text("Done") } }
+        )
+    }
     if (showQueue) {
         AlertDialog(
             onDismissRequest = { showQueue = false },
@@ -232,10 +258,17 @@ fun NowPlayingScreen(
 
             playback.error?.let { Text(it, color = ErrorRed) }
             // Queue button
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            TextButton(onClick = { showEqualizer = true }) {
+                Icon(Icons.Rounded.Equalizer, contentDescription = null, tint = GoldPrimary)
+                Spacer(Modifier.width(6.dp))
+                Text("Equalizer", color = GoldPrimary)
+            }
             TextButton(onClick = { showQueue = true }) {
                 Icon(Icons.Rounded.QueueMusic, contentDescription = null, tint = GoldPrimary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Queue", style = MaterialTheme.typography.labelLarge.copy(color = GoldPrimary))
+            }
             }
         }
     }

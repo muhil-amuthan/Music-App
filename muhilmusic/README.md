@@ -21,7 +21,7 @@ The app opens to sign-in or account creation for unauthenticated users. Only an 
 ## Playback and library
 
 - Open **Local MP3s** and grant audio permission to scan device audio files you own or are authorized to use. You can refresh the device library, browse albums/artists, favorite tracks, create/manage playlists, play all/shuffle, and select from the playback queue.
-- The existing web catalog integration only advertises previews where the provider supplies a preview URL; this is not a full-track streaming or download service.
+- This build searches and plays local full-length audio only. The old preview provider has been removed from the active catalog. Authorized online full-track licensing remains a separate integration. First-time onboarding stores preferences on-device under the signed-in Firebase UID; profiles are editable in Settings. Language and film actor choices are stored, but recommendations can only use actual track metadata.
 - Account, online provider availability, Bluetooth/notification controls and actual audio output must be validated on a compatible Android phone. Offline regression tests intentionally use fictional track metadata and do not request any copyrighted audio.
 
 ## Attribution

@@ -29,6 +29,7 @@ class MuhilMusicService : MediaSessionService() {
     lateinit var player: ExoPlayer
 
     @Inject lateinit var authRepository: AuthRepository
+    @Inject lateinit var equalizer: IsaiEqualizer
     private val authScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var mediaSession: MediaSession? = null
 
@@ -36,11 +37,20 @@ class MuhilMusicService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         mediaSession = MediaSession.Builder(this, player).build()
+        player.addListener(object : Player.Listener {
+            override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                if (authRepository.currentUser != null) equalizer.attach(audioSessionId)
+            }
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying && authRepository.currentUser != null) equalizer.attach(player.audioSessionId)
+            }
+        })
         authScope.launch {
             authRepository.authState.collect { user ->
                 if (user == null) {
                     player.stop()
                     player.clearMediaItems()
+                    equalizer.release()
                 }
             }
         }
@@ -51,6 +61,7 @@ class MuhilMusicService : MediaSessionService() {
 
     override fun onDestroy() {
         authScope.cancel()
+        equalizer.release()
         mediaSession?.run {
             release()
             player.release()

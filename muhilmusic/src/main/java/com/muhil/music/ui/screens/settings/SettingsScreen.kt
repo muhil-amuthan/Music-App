@@ -18,6 +18,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import com.muhil.music.BuildConfig
+import com.muhil.music.domain.model.IsaiProfile
 import com.muhil.music.ui.components.GoldGradientButton
 import com.muhil.music.ui.components.GoldDivider
 import com.muhil.music.ui.components.MuhilTopBar
@@ -29,7 +30,9 @@ import com.muhil.music.ui.screens.home.MusicViewModel
 fun SettingsScreen(
     authViewModel: AuthViewModel = hiltViewModel(),
     navController: NavController,
-    musicViewModel: MusicViewModel
+    musicViewModel: MusicViewModel,
+    profile: IsaiProfile? = null,
+    onEditProfile: () -> Unit = {}
 ) {
     val uiState by authViewModel.uiState.collectAsState()
     var showSignOutDialog by remember { mutableStateOf(false) }
@@ -92,6 +95,11 @@ fun SettingsScreen(
 
             // Account section
             SettingsSection(title = "Account") {
+                profile?.let { userProfile ->
+                    SettingsItem(icon = Icons.Filled.Person, label = "Name", value = listOf(userProfile.firstName, userProfile.lastName).filter { it.isNotBlank() }.joinToString(" "))
+                    SettingsItem(icon = Icons.Filled.MusicNote, label = "Languages", value = userProfile.languages.joinToString(", "))
+                    TextButton(onClick = onEditProfile, modifier = Modifier.padding(horizontal = 16.dp)) { Text("Edit profile and music preferences", color = GoldPrimary) }
+                }
                 val user = authViewModel.currentUser
                 if (user != null) {
                     SettingsItem(icon = Icons.Filled.Email, label = "Email", value = user.email ?: "Not set")

@@ -8,6 +8,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.core.content.ContextCompat
 import com.muhil.music.domain.model.LibraryPolicy
+import com.muhil.music.domain.model.IsaiPreferences
 import com.muhil.music.data.repository.AuthRepository
 import com.muhil.music.domain.model.PlaybackState
 import com.muhil.music.domain.model.RepeatMode
@@ -155,7 +156,7 @@ class MuhilPlayerController @Inject constructor(
     }
 
     fun playSongs(songs: List<Song>, startIndex: Int = 0) {
-        if (authRepository.currentUser == null || !LibraryPolicy.canPlay(songs, startIndex)) return
+        if (authRepository.currentUser == null || !LibraryPolicy.canPlay(songs, startIndex) || songs.any { !IsaiPreferences.fullLocal(it) }) return
         val c = controller ?: run {
             pendingPlay = songs.toList() to startIndex
             connectToService()

@@ -25,3 +25,6 @@ The root navigation host observes Firebase auth state. A signed-out session defi
 
 ## Codex follow-up
 Start from the Isai change branch. Inspect only the changed module and its existing tests; plan all new requirements before editing. If the user requests more UI/feature changes, make them in focused increments, avoid republishing the Firebase configuration, test each change, and distinguish live services from physical-device testing.
+
+## Next implementation progress
+Profile onboarding and edits are stored privately on-device per Firebase UID. The active preview source was removed; local audio-file search and playback are full-track only, and legacy preview rows are filtered without deletion. Home uses actual artist metadata for suggestions; language and actor preferences are not invented as track metadata. A device-dependent native audio-session equalizer is available in the player, and data saver defaults to cached lyrics only. No licensed online catalog is configured. CI and physical audio validation are required.

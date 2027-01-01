@@ -22,6 +22,12 @@ import com.muhil.music.ui.screens.lyrics.LyricsScreen
 import com.muhil.music.ui.screens.search.SearchScreen
 import com.muhil.music.ui.screens.settings.SettingsScreen
 import com.muhil.music.ui.screens.playlists.*
+import com.muhil.music.ui.screens.profile.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 
 sealed class Screen(val route: String) {
     object Splash      : Screen("splash")
@@ -53,15 +59,29 @@ sealed class Screen(val route: String) {
     object Favorites   : Screen("favorites")
     object RecentPlay  : Screen("recent")
     object Settings    : Screen("settings")
+    object ProfileSettings : Screen("profile_settings")
     object CreatePlaylist : Screen("create_playlist")
 }
 
 @Composable
-fun MuhilNavGraph(authViewModel: AuthViewModel = hiltViewModel()) {
+fun MuhilNavGraph(authViewModel: AuthViewModel = hiltViewModel(), profileViewModel: IsaiProfileViewModel = hiltViewModel()) {
     val session by authViewModel.uiState.collectAsState()
+    val account by profileViewModel.state.collectAsState()
+    val uid = authViewModel.currentUser?.uid
+    if (session.isLoggedIn && (uid == null || account.uid != uid)) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        return
+    }
+    if (session.isLoggedIn && account.profile?.completed != true) {
+        key(uid) {
+            IsaiProfileScreen(initial = account.profile, onSave = profileViewModel::save,
+                onExit = authViewModel::signOut, editing = false)
+        }
+        return
+    }
     // Authentication owns the graph lifetime, not a navigational callback.
     // Signing out or losing the Firebase session discards every protected back-stack entry.
-    key(session.isLoggedIn) {
+    key(session.isLoggedIn, uid) {
         val navController = rememberNavController()
         NavHost(
             navController = navController,
@@ -108,7 +128,7 @@ fun MuhilNavGraph(authViewModel: AuthViewModel = hiltViewModel()) {
             } else {
                 composable(Screen.Home.route) {
                     HomeScreen(
-                        navController = navController
+                        navController = navController, profile = account.profile
                     )
                 }
                 composable(
@@ -164,7 +184,13 @@ fun MuhilNavGraph(authViewModel: AuthViewModel = hiltViewModel()) {
                     RecentlyPlayedScreen(navController = navController, viewModel = sharedMusicViewModel(navController, entry))
                 }
                 composable(Screen.Settings.route) { entry ->
-                    SettingsScreen(navController = navController, musicViewModel = sharedMusicViewModel(navController, entry))
+                    SettingsScreen(navController = navController, musicViewModel = sharedMusicViewModel(navController, entry), profile = account.profile, onEditProfile = { navController.navigate(Screen.ProfileSettings.route) })
+                }
+                composable(Screen.ProfileSettings.route) {
+                    IsaiProfileScreen(initial = account.profile, onSave = {
+                        profileViewModel.save(it)
+                        navController.popBackStack()
+                    }, onExit = { navController.popBackStack() }, editing = true)
                 }
                 composable(Screen.CreatePlaylist.route) {
                     CreatePlaylistScreen(navController = navController)
